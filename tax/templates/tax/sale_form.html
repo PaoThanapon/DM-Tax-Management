@@ -1,0 +1,11 @@
+{% extends "tax/base.html" %}
+{% block title %}New sale{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">New sale / export</h1>
+<p class="text-muted">Domestic sales charge VAT at the rate on the entry date. Exports to South Korea are zero-rated (VAT 0%).</p>
+{% include "tax/_form.html" %}
+{% if preview %}
+  <h2 class="h5">Preview (not saved)</h2>
+  {% include "tax/_sale_breakdown.html" with e=preview %}
+{% endif %}
+{% endblock %}

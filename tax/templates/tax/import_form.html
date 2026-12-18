@@ -1,0 +1,11 @@
+{% extends "tax/base.html" %}
+{% block title %}New import{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">New import</h1>
+<p class="text-muted">Enter amounts in the invoice currency. Import duty % comes from the product, VAT % from the rate on the entry date; both are stored with the entry.</p>
+{% include "tax/_form.html" %}
+{% if preview %}
+  <h2 class="h5">Preview (not saved)</h2>
+  {% include "tax/_import_breakdown.html" with e=preview %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,12 @@
+<table class="table table-bordered bg-white" style="max-width:640px">
+  <tbody>
+    {% if e.currency != "THB" %}
+    <tr class="table-light"><td colspan="2">Converted from {{ e.currency }} at {{ e.exchange_rate }} THB per 1 {{ e.currency }}</td></tr>
+    {% endif %}
+    <tr><td>{{ e.get_sale_type_display }}</td><td></td></tr>
+    <tr><td>Sale amount (before VAT)</td><td class="num">{{ e.amount_thb|floatformat:"2g" }}</td></tr>
+    <tr><td>VAT {{ e.effective_vat_rate|floatformat:"-2" }}%{% if e.sale_type == "EXPORT" %} (export, zero-rated){% endif %}</td><td class="num">{{ e.vat|floatformat:"2g" }}</td></tr>
+    <tr class="table-success"><th>Total</th><th class="num">{{ e.total|floatformat:"2g" }}</th></tr>
+  </tbody>
+</table>
+<p class="small text-muted">All amounts in THB.</p>

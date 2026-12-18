@@ -90,3 +90,51 @@ class RateSnapshotTests(TestCase):
             date=self.day, invoice_no="S-1", product=self.album, sale_type="EXPORT", amount=1000
         )
         self.assertEqual((s.vat_rate, s.effective_vat_rate, s.vat, s.total), (7, 0, 0, 1000))
+
+
+class PageTests(TestCase):
+    def setUp(self):
+        self.album = Product.objects.create(sku="ALB-001", name="Album", duty_rate=10)
+        self.form = {
+            "date": "2026-12-01", "invoice_no": "INV-1", "product": self.album.pk, "quantity": 1,
+            "currency": "THB", "exchange_rate": "1", "fob": "100000", "freight": "10000", "insurance": "1000",
+        }
+
+    def test_preview_shows_tax_without_saving(self):
+        r = self.client.post("/imports/new/", {**self.form, "preview": ""})
+        self.assertContains(r, "111,000.00")
+        self.assertContains(r, "8,547.00")
+        self.assertContains(r, "19,647.00")
+        self.assertEqual(ImportEntry.objects.count(), 0)
+
+    def test_save_import_redirects_to_detail(self):
+        r = self.client.post("/imports/new/", {**self.form, "save": ""}, follow=True)
+        self.assertEqual(ImportEntry.objects.get().total_tax, 19647)
+        self.assertContains(r, "19,647.00")
+
+    def test_thb_must_use_rate_1(self):
+        r = self.client.post("/imports/new/", {**self.form, "exchange_rate": "2", "save": ""})
+        self.assertContains(r, "Exchange rate must be 1 for THB.")
+        self.assertEqual(ImportEntry.objects.count(), 0)
+
+    def test_monthly_summary_and_csv(self):
+        day = datetime.date(2026, 12, 5)
+        ImportEntry.objects.create(date=day, invoice_no="I", product=self.album, fob=100_000, freight=10_000, insurance=1_000)
+        SaleEntry.objects.create(date=day, invoice_no="D", product=self.album, amount=200_000)
+        SaleEntry.objects.create(date=day, invoice_no="E", product=self.album, amount=50_000, sale_type="EXPORT")
+        ImportEntry.objects.create(date=datetime.date(2026, 11, 5), invoice_no="OLD", product=self.album, fob=1)
+
+        r = self.client.get("/summary/?month=2026-12")
+        self.assertEqual(r.context["imp"]["total_tax"], 19647)
+        self.assertEqual(r.context["dom"]["vat"], 14000)
+        self.assertEqual(r.context["exp"]["amount_thb"], 50000)
+        self.assertEqual(r.context["net_vat"], 14000 - 8547)
+        self.assertNotContains(r, "OLD")
+
+        csv_text = self.client.get("/summary/csv/?month=2026-12").content.decode("utf-8-sig")
+        self.assertIn("Net VAT payable (output - input),5453.00", csv_text)
+        self.assertIn("Export sales (VAT 0%),50000.00", csv_text)
+
+    def test_all_pages_render(self):
+        for url in ["/", "/summary/", "/imports/", "/imports/new/", "/sales/", "/sales/new/", "/imports/?month=2026-12"]:
+            self.assertIn(self.client.get(url, follow=True).status_code, [200], url)

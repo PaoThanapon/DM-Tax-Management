@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from .calc import calculate_import_tax, calculate_sale_tax
+from .calc import calculate_import_tax, calculate_sale_tax, money
 
 
 def money_field(**kw):
@@ -75,14 +75,23 @@ class Entry(models.Model):
             raise ValidationError({"exchange_rate": "Exchange rate must be 1 for THB."})
         if self.exchange_rate is not None and self.exchange_rate <= 0:
             raise ValidationError({"exchange_rate": "Exchange rate must be positive."})
+        if self.date and self._state.adding:
+            try:
+                VatRate.on(self.date)
+            except ValidationError as e:
+                raise ValidationError({"date": e.messages})
 
     def snapshot_rates(self):
         self.vat_rate = VatRate.on(self.date)
 
-    def save(self, *args, **kwargs):
+    def prepare(self):
+        """Fill rates (new entries only) and computed amounts. Used by save() and by preview."""
         if self._state.adding:
             self.snapshot_rates()
         self.compute()
+
+    def save(self, *args, **kwargs):
+        self.prepare()
         super().save(*args, **kwargs)
 
 
@@ -109,6 +118,10 @@ class ImportEntry(Entry):
 
     def __str__(self):
         return f"Import {self.invoice_no} ({self.date})"
+
+    @property
+    def unit_landed_cost(self):
+        return money(self.landed_cost / self.quantity)
 
     def snapshot_rates(self):
         super().snapshot_rates()

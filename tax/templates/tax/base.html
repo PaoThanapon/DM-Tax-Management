@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}K-POP Tax{% endblock %} · K-POP Tax Management</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>.num{text-align:right;font-variant-numeric:tabular-nums}</style>
+</head>
+<body class="bg-light">
+<nav class="navbar navbar-expand navbar-dark bg-dark mb-4">
+  <div class="container">
+    <a class="navbar-brand" href="{% url 'summary' %}">K-POP Tax</a>
+    <ul class="navbar-nav me-auto">
+      <li class="nav-item"><a class="nav-link" href="{% url 'summary' %}">Monthly summary</a></li>
+      <li class="nav-item"><a class="nav-link" href="{% url 'import_list' %}">Imports</a></li>
+      <li class="nav-item"><a class="nav-link" href="{% url 'sale_list' %}">Sales &amp; exports</a></li>
+    </ul>
+    <a class="btn btn-outline-light btn-sm" href="{% url 'admin:index' %}">Settings (products &amp; rates)</a>
+  </div>
+</nav>
+<main class="container pb-5">
+  {% block content %}{% endblock %}
+</main>
+<script>
+  // THB entries always use exchange rate 1.
+  const cur = document.getElementById("id_currency"), fx = document.getElementById("id_exchange_rate");
+  function syncFx() { if (cur.value === "THB") { fx.value = "1"; fx.readOnly = true; } else { fx.readOnly = false; } }
+  if (cur && fx) { cur.addEventListener("change", syncFx); syncFx(); }
+</script>
+</body>
+</html>

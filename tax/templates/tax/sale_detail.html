@@ -1,0 +1,11 @@
+{% extends "tax/base.html" %}
+{% block title %}Sale {{ e.invoice_no }}{% endblock %}
+{% block content %}
+<h1 class="h3">Sale {{ e.invoice_no }}</h1>
+<p class="text-muted">{{ e.date }} · {{ e.product }} · qty {{ e.quantity }}{% if e.customer %} · customer {{ e.customer }}{% endif %}</p>
+{% include "tax/_sale_breakdown.html" %}
+<p class="small text-muted">VAT rate on this date (stored with this entry): {{ e.vat_rate }}%. Recorded {{ e.created_at }}.</p>
+<p>Invoice: {% if e.invoice_file %}<a href="{{ e.invoice_file.url }}">{{ e.invoice_file.name }}</a>{% else %}<span class="text-muted">none</span>{% endif %}</p>
+{% if e.note %}<p>Note: {{ e.note|linebreaksbr }}</p>{% endif %}
+<a href="{% url 'sale_list' %}" class="btn btn-outline-secondary btn-sm">Back to sales</a>
+{% endblock %}

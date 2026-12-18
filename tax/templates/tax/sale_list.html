@@ -1,0 +1,27 @@
+{% extends "tax/base.html" %}
+{% block title %}Sales &amp; exports{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 m-0">Sales &amp; exports</h1>
+  <a href="{% url 'sale_create' %}" class="btn btn-primary">+ New sale</a>
+</div>
+{% include "tax/_month_filter.html" %}
+<table class="table table-sm table-hover bg-white">
+  <thead><tr><th>Date</th><th>Invoice</th><th>Type</th><th>Customer</th><th>Product</th><th>Cur.</th><th class="num">Amount</th><th class="num">VAT %</th><th class="num">VAT</th><th class="num">Total</th><th>Docs</th></tr></thead>
+  <tbody>
+  {% for e in entries %}
+    <tr>
+      <td>{{ e.date }}</td>
+      <td><a href="{% url 'sale_detail' e.pk %}">{{ e.invoice_no }}</a></td>
+      <td><span class="badge {% if e.sale_type == 'EXPORT' %}text-bg-info{% else %}text-bg-secondary{% endif %}">{{ e.sale_type|title }}</span></td>
+      <td>{{ e.customer }}</td><td>{{ e.product.name }}</td><td>{{ e.currency }}</td>
+      <td class="num">{{ e.amount_thb|floatformat:"2g" }}</td><td class="num">{{ e.effective_vat_rate|floatformat:"-2" }}</td>
+      <td class="num">{{ e.vat|floatformat:"2g" }}</td><td class="num">{{ e.total|floatformat:"2g" }}</td>
+      <td>{% if e.invoice_file %}📄{% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="11" class="text-muted">No sales yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

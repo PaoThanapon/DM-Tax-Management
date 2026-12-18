@@ -1,0 +1,19 @@
+<table class="table table-bordered bg-white" style="max-width:640px">
+  <tbody>
+    {% if e.currency != "THB" %}
+    <tr class="table-light"><td colspan="2">Converted from {{ e.currency }} at {{ e.exchange_rate }} THB per 1 {{ e.currency }}</td></tr>
+    {% endif %}
+    <tr><td>Goods price (FOB)</td><td class="num">{{ e.fob_thb|floatformat:"2g" }}</td></tr>
+    <tr><td>Freight</td><td class="num">{{ e.freight_thb|floatformat:"2g" }}</td></tr>
+    <tr><td>Insurance</td><td class="num">{{ e.insurance_thb|floatformat:"2g" }}</td></tr>
+    <tr class="table-light"><th>Customs value (CIF) = FOB + freight + insurance</th><th class="num">{{ e.cif|floatformat:"2g" }}</th></tr>
+    <tr><td>Import duty {{ e.duty_rate|floatformat:"-2" }}% = CIF × {{ e.duty_rate|floatformat:"-2" }}%</td><td class="num">{{ e.duty|floatformat:"2g" }}</td></tr>
+    <tr><td>Import VAT {{ e.vat_rate|floatformat:"-2" }}% = (CIF + duty) × {{ e.vat_rate|floatformat:"-2" }}%</td><td class="num">{{ e.vat|floatformat:"2g" }}</td></tr>
+    <tr class="table-warning"><th>Total import tax</th><th class="num">{{ e.total_tax|floatformat:"2g" }}</th></tr>
+    <tr class="table-success"><th>Landed cost (CIF + import tax)</th><th class="num">{{ e.landed_cost|floatformat:"2g" }}</th></tr>
+    {% if e.quantity > 1 %}
+    <tr><td>Landed cost per unit ({{ e.quantity }} units)</td><td class="num">{{ e.unit_landed_cost|floatformat:"2g" }}</td></tr>
+    {% endif %}
+  </tbody>
+</table>
+<p class="small text-muted">All amounts in THB.</p>
