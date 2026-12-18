@@ -27,7 +27,7 @@ msgid "current import duty %"
 msgstr "Import duty % ปัจจุบัน"
 
 msgid "Reason for this change"
-msgstr "Reason (เหตุผลที่แก้ไข)"
+msgstr "เหตุผลที่แก้ไข (Reason)"
 
 msgid "Required. Kept in the entry's change history."
 msgstr "ต้องกรอก · เก็บไว้ใน Change history ของรายการ"
@@ -42,10 +42,10 @@ msgid "KRW (Won)"
 msgstr "KRW"
 
 msgid "name"
-msgstr "Name (ชื่อ)"
+msgstr "ชื่อ (Name)"
 
 msgid "product"
-msgstr "Product (สินค้า)"
+msgstr "สินค้า (Product)"
 
 msgid "products"
 msgstr "Products"
@@ -54,7 +54,7 @@ msgid "import duty %"
 msgstr "Import duty %"
 
 msgid "effective from"
-msgstr "Effective from (เริ่มมีผล)"
+msgstr "เริ่มมีผล (Effective from)"
 
 msgid "import duty rate"
 msgstr "Duty rate"
@@ -80,16 +80,16 @@ msgid "No VAT rate is set for %(date)s."
 msgstr "ยังไม่ได้ตั้ง VAT rate สำหรับวันที่ %(date)s"
 
 msgid "date"
-msgstr "Date (วันที่)"
+msgstr "วันที่ (Date)"
 
 msgid "invoice no."
 msgstr "Invoice no."
 
 msgid "quantity"
-msgstr "Qty (จำนวน)"
+msgstr "จำนวน (Qty)"
 
 msgid "currency"
-msgstr "Currency (สกุลเงิน)"
+msgstr "สกุลเงิน (Currency)"
 
 msgid "exchange rate (THB per 1 KRW)"
 msgstr "Exchange rate (THB / 1 KRW)"
@@ -101,10 +101,10 @@ msgid "invoice file"
 msgstr "Invoice file"
 
 msgid "note"
-msgstr "Note (หมายเหตุ)"
+msgstr "หมายเหตุ (Note)"
 
 msgid "recorded at"
-msgstr "Recorded at (บันทึกเมื่อ)"
+msgstr "บันทึกเมื่อ (Recorded at)"
 
 msgid "Exchange rate must be 1 for THB."
 msgstr "รายการ THB ต้องใช้ Exchange rate = 1"
@@ -122,13 +122,13 @@ msgid "FOB (goods price)"
 msgstr "ราคาสินค้า (FOB)"
 
 msgid "freight"
-msgstr "Freight (ค่าขนส่ง)"
+msgstr "ค่าขนส่ง (Freight)"
 
 msgid "insurance"
-msgstr "Insurance (ค่าประกันภัย)"
+msgstr "ค่าประกันภัย (Insurance)"
 
 msgid "customs document"
-msgstr "Customs doc (ใบขนสินค้า)"
+msgstr "ใบขนสินค้า (Customs doc)"
 
 msgid "FOB (THB)"
 msgstr "FOB (THB)"
@@ -170,19 +170,19 @@ msgid "import entries"
 msgstr "Import entries"
 
 msgid "Domestic (Thailand)"
-msgstr "Domestic (ขายในไทย)"
+msgstr "ขายในไทย (Domestic)"
 
 msgid "Export (South Korea) – VAT 0%"
-msgstr "Export (ส่งออกเกาหลี) – VAT 0%"
+msgstr "ส่งออกเกาหลี (Export) – VAT 0%"
 
 msgid "sale type"
-msgstr "Sale type (ประเภทการขาย)"
+msgstr "ประเภทการขาย (Sale type)"
 
 msgid "customer"
-msgstr "Customer (ลูกค้า)"
+msgstr "ลูกค้า (Customer)"
 
 msgid "amount"
-msgstr "Amount (ยอดขาย)"
+msgstr "ยอดขาย (Amount)"
 
 msgid "Sale amount before VAT, in the chosen currency"
 msgstr "ยอดขายก่อน VAT ตาม Currency ที่เลือก"
@@ -209,10 +209,10 @@ msgid "entry id"
 msgstr "Entry ID"
 
 msgid "changed at"
-msgstr "Changed at (แก้ไขเมื่อ)"
+msgstr "แก้ไขเมื่อ (Changed at)"
 
 msgid "reason"
-msgstr "Reason (เหตุผล)"
+msgstr "เหตุผล (Reason)"
 
 msgid "changes"
 msgstr "Changes"
@@ -258,10 +258,10 @@ msgid "Goods price (FOB)"
 msgstr "ราคาสินค้า (FOB)"
 
 msgid "Freight"
-msgstr "Freight (ค่าขนส่ง)"
+msgstr "ค่าขนส่ง (Freight)"
 
 msgid "Insurance"
-msgstr "Insurance (ค่าประกันภัย)"
+msgstr "ค่าประกันภัย (Insurance)"
 
 msgid "Customs value (CIF) = FOB + freight + insurance"
 msgstr "CIF = FOB + Freight + Insurance"
@@ -275,7 +275,7 @@ msgid "Import VAT %(v)s%% = (CIF + duty) × %(v)s%%"
 msgstr "Import VAT %(v)s%% = (CIF + Duty) × %(v)s%%"
 
 msgid "Total import tax"
-msgstr "Total import tax (ภาษีนำเข้ารวม)"
+msgstr "ภาษีนำเข้ารวม (Total import tax)"
 
 msgid "What it means for the business"
 msgstr "สรุปสำหรับธุรกิจ"
@@ -481,7 +481,7 @@ msgid "Sales (%(d)s domestic · %(x)s export)"
 msgstr "Sales (Domestic %(d)s · Export %(x)s)"
 
 msgid "Output VAT"
-msgstr "Output VAT (ภาษีขาย)"
+msgstr "ภาษีขาย (Output VAT)"
 
 #, python-format
 msgid "Export (0%%)"
@@ -497,13 +497,13 @@ msgid "Payable to the Revenue Department"
 msgstr "ต้องจ่ายให้สรรพากร"
 
 msgid "Customs value (CIF)"
-msgstr "CIF (มูลค่าศุลกากร)"
+msgstr "มูลค่าศุลกากร (CIF)"
 
 msgid "Import duty"
-msgstr "Import duty (อากรขาเข้า)"
+msgstr "อากรขาเข้า (Import duty)"
 
 msgid "Import VAT (input VAT)"
-msgstr "Input VAT (ภาษีซื้อ)"
+msgstr "ภาษีซื้อ (Input VAT)"
 
 msgid "Sales"
 msgstr "Sales"
