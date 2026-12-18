@@ -18,286 +18,286 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 msgid "K-POP Tax Management – Settings"
-msgstr "K-POP Tax Management – ตั้งค่า"
+msgstr "K-POP Tax Management – Settings"
 
 msgid "Import duty history (to change the rate, add a row with the date it takes effect)"
-msgstr "ประวัติอากรขาเข้า (เปลี่ยนอัตรา = เพิ่มแถวใหม่พร้อมวันที่เริ่มมีผล)"
+msgstr "Duty rate history (เปลี่ยนอัตรา = เพิ่มแถวใหม่พร้อมวันที่เริ่มมีผล)"
 
 msgid "current import duty %"
-msgstr "อากรขาเข้าปัจจุบัน %"
+msgstr "Import duty % ปัจจุบัน"
 
 msgid "Reason for this change"
-msgstr "เหตุผลที่แก้ไข"
+msgstr "Reason (เหตุผลที่แก้ไข)"
 
 msgid "Required. Kept in the entry's change history."
-msgstr "จำเป็นต้องกรอก เก็บไว้ในประวัติการแก้ไขของรายการ"
+msgstr "ต้องกรอก · เก็บไว้ใน Change history ของรายการ"
 
 msgid "Percent, e.g. 7 = 7%"
-msgstr "เปอร์เซ็นต์ เช่น 7 = 7%"
+msgstr "เป็น % เช่น 7 = 7%"
 
 msgid "THB (Baht)"
-msgstr "THB (บาท)"
+msgstr "THB"
 
 msgid "KRW (Won)"
-msgstr "KRW (วอน)"
+msgstr "KRW"
 
 msgid "name"
-msgstr "ชื่อ"
+msgstr "Name (ชื่อ)"
 
 msgid "product"
-msgstr "สินค้า"
+msgstr "Product (สินค้า)"
 
 msgid "products"
-msgstr "สินค้า"
+msgstr "Products"
 
 msgid "import duty %"
-msgstr "อากรขาเข้า %"
+msgstr "Import duty %"
 
 msgid "effective from"
-msgstr "มีผลตั้งแต่"
+msgstr "Effective from (เริ่มมีผล)"
 
 msgid "import duty rate"
-msgstr "อัตราอากรขาเข้า"
+msgstr "Duty rate"
 
 msgid "import duty rates"
-msgstr "อัตราอากรขาเข้า"
+msgstr "Duty rates"
 
 #, python-format
 msgid "No import duty rate is set for this product on %(date)s."
-msgstr "ยังไม่ได้ตั้งอัตราอากรขาเข้าของสินค้านี้สำหรับวันที่ %(date)s"
+msgstr "ยังไม่ได้ตั้ง Duty rate ของสินค้านี้สำหรับวันที่ %(date)s"
 
 msgid "VAT %"
 msgstr "VAT %"
 
 msgid "VAT rate"
-msgstr "อัตรา VAT"
+msgstr "VAT rate"
 
 msgid "VAT rates"
-msgstr "อัตรา VAT"
+msgstr "VAT rates"
 
 #, python-format
 msgid "No VAT rate is set for %(date)s."
-msgstr "ยังไม่ได้ตั้งอัตรา VAT สำหรับวันที่ %(date)s"
+msgstr "ยังไม่ได้ตั้ง VAT rate สำหรับวันที่ %(date)s"
 
 msgid "date"
-msgstr "วันที่"
+msgstr "Date (วันที่)"
 
 msgid "invoice no."
-msgstr "เลขที่ invoice"
+msgstr "Invoice no."
 
 msgid "quantity"
-msgstr "จำนวน"
+msgstr "Qty (จำนวน)"
 
 msgid "currency"
-msgstr "สกุลเงิน"
+msgstr "Currency (สกุลเงิน)"
 
 msgid "exchange rate (THB per 1 KRW)"
-msgstr "อัตราแลกเปลี่ยน (บาท ต่อ 1 วอน)"
+msgstr "Exchange rate (THB / 1 KRW)"
 
 msgid "1 KRW = ? THB, e.g. 0.025. THB entries use 1."
-msgstr "1 วอน = กี่บาท เช่น 0.025 (รายการเงินบาทใช้ 1)"
+msgstr "1 KRW = ? THB เช่น 0.025"
 
 msgid "invoice file"
-msgstr "ไฟล์ invoice"
+msgstr "Invoice file"
 
 msgid "note"
-msgstr "หมายเหตุ"
+msgstr "Note (หมายเหตุ)"
 
 msgid "recorded at"
-msgstr "บันทึกเมื่อ"
+msgstr "Recorded at (บันทึกเมื่อ)"
 
 msgid "Exchange rate must be 1 for THB."
-msgstr "เงินบาทต้องใช้อัตราแลกเปลี่ยน 1"
+msgstr "รายการ THB ต้องใช้ Exchange rate = 1"
 
 msgid "Exchange rate must be positive."
-msgstr "อัตราแลกเปลี่ยนต้องมากกว่า 0"
+msgstr "Exchange rate ต้องมากกว่า 0"
 
 msgid "1 KRW is worth less than 1 THB (about 0.025). Did you enter THB→KRW (e.g. 40) instead?"
-msgstr "อัตราแลกเปลี่ยนไม่ถูกต้อง: 1 วอนมีค่าน้อยกว่า 1 บาท (ประมาณ 0.025) กรอกกลับด้านเป็น บาท→วอน (เช่น 40) หรือเปล่า?"
+msgstr "1 KRW มีค่าน้อยกว่า 1 THB (ประมาณ 0.025) กรอก Exchange rate กลับด้าน (THB→KRW เช่น 40) หรือเปล่า?"
 
 msgid "supplier"
-msgstr "ผู้ขาย (supplier)"
+msgstr "Supplier"
 
 msgid "FOB (goods price)"
-msgstr "ราคาสินค้า (FOB)"
+msgstr "FOB (ราคาสินค้า)"
 
 msgid "freight"
-msgstr "ค่าขนส่ง (freight)"
+msgstr "Freight (ค่าขนส่ง)"
 
 msgid "insurance"
-msgstr "ค่าประกันภัย (insurance)"
+msgstr "Insurance (ค่าประกันภัย)"
 
 msgid "customs document"
-msgstr "ใบขนสินค้า / เอกสารศุลกากร"
+msgstr "Customs doc (ใบขนสินค้า)"
 
 msgid "FOB (THB)"
-msgstr "FOB (บาท)"
+msgstr "FOB (THB)"
 
 msgid "freight (THB)"
-msgstr "ค่าขนส่ง (บาท)"
+msgstr "Freight (THB)"
 
 msgid "insurance (THB)"
-msgstr "ค่าประกันภัย (บาท)"
+msgstr "Insurance (THB)"
 
 msgid "CIF"
-msgstr "มูลค่าศุลกากร (CIF)"
+msgstr "CIF"
 
 msgid "import duty"
-msgstr "อากรขาเข้า"
+msgstr "Import duty"
 
 msgid "import VAT"
-msgstr "VAT นำเข้า"
+msgstr "Import VAT"
 
 msgid "total import tax"
-msgstr "ภาษีนำเข้ารวม"
+msgstr "Total import tax"
 
 msgid "landed cost"
-msgstr "ต้นทุนจริง (landed cost)"
+msgstr "Landed cost"
 
 msgid "CIF + duty: real cost (import VAT is reclaimable)"
-msgstr "CIF + อากร: ต้นทุนจริง (VAT นำเข้าหักคืนได้)"
+msgstr "CIF + Duty = ต้นทุนจริง (Import VAT ขอคืนได้)"
 
 msgid "total paid at import"
-msgstr "เงินที่จ่ายตอนนำเข้า"
+msgstr "Total paid at import"
 
 msgid "CIF + duty + import VAT: cash paid out"
-msgstr "CIF + อากร + VAT นำเข้า: เงินที่จ่ายออกไปจริง"
+msgstr "CIF + Duty + Import VAT = เงินที่จ่ายจริง"
 
 msgid "import entry"
-msgstr "รายการนำเข้า"
+msgstr "Import entry"
 
 msgid "import entries"
-msgstr "รายการนำเข้า"
+msgstr "Import entries"
 
 msgid "Domestic (Thailand)"
-msgstr "ขายในประเทศ (ไทย)"
+msgstr "Domestic (ขายในไทย)"
 
 msgid "Export (South Korea) – VAT 0%"
-msgstr "ส่งออก (เกาหลีใต้) – VAT 0%"
+msgstr "Export (ส่งออกเกาหลี) – VAT 0%"
 
 msgid "sale type"
-msgstr "ประเภทการขาย"
+msgstr "Sale type (ประเภทการขาย)"
 
 msgid "customer"
-msgstr "ลูกค้า"
+msgstr "Customer (ลูกค้า)"
 
 msgid "amount"
-msgstr "ยอดขาย"
+msgstr "Amount (ยอดขาย)"
 
 msgid "Sale amount before VAT, in the chosen currency"
-msgstr "ยอดขายก่อน VAT ในสกุลเงินที่เลือก"
+msgstr "ยอดขายก่อน VAT ตาม Currency ที่เลือก"
 
 msgid "amount (THB)"
-msgstr "ยอดขาย (บาท)"
+msgstr "Amount (THB)"
 
 msgid "VAT"
 msgstr "VAT"
 
 msgid "total"
-msgstr "รวม"
+msgstr "Total"
 
 msgid "sale entry"
-msgstr "รายการขาย"
+msgstr "Sale entry"
 
 msgid "sale entries"
-msgstr "รายการขาย"
+msgstr "Sale entries"
 
 msgid "kind"
-msgstr "ประเภท"
+msgstr "Kind"
 
 msgid "entry id"
-msgstr "รหัสรายการ"
+msgstr "Entry ID"
 
 msgid "changed at"
-msgstr "แก้ไขเมื่อ"
+msgstr "Changed at (แก้ไขเมื่อ)"
 
 msgid "reason"
-msgstr "เหตุผล"
+msgstr "Reason (เหตุผล)"
 
 msgid "changes"
-msgstr "สิ่งที่เปลี่ยน"
+msgstr "Changes"
 
 msgid "entry change"
-msgstr "ประวัติการแก้ไข"
+msgstr "Change log"
 
 msgid "entry changes"
-msgstr "ประวัติการแก้ไข"
+msgstr "Change log"
 
 msgid "Preview tax"
-msgstr "ดูผลภาษี (Preview)"
+msgstr "Preview"
 
 msgid "Save"
 msgstr "บันทึก"
 
 msgid "Preview does not save. Attached files must be chosen again after a preview."
-msgstr "Preview ยังไม่บันทึก ถ้าแนบไฟล์ไว้ ต้องเลือกไฟล์ใหม่หลัง Preview"
+msgstr "Preview ยังไม่บันทึก · ไฟล์แนบต้องเลือกใหม่หลังกด Preview"
 
 msgid "Change history"
-msgstr "ประวัติการแก้ไข"
+msgstr "Change history"
 
 msgid "Reason:"
-msgstr "เหตุผล:"
+msgstr "Reason:"
 
 msgid "Field"
-msgstr "ช่อง"
+msgstr "Field"
 
 msgid "Before"
-msgstr "ค่าเดิม"
+msgstr "Before"
 
 msgid "After"
-msgstr "ค่าใหม่"
+msgstr "After"
 
 msgid "Never edited."
 msgstr "ยังไม่เคยแก้ไข"
 
 #, python-format
 msgid "Converted from %(cur)s at %(rate)s THB per 1 %(cur)s"
-msgstr "แปลงจาก %(cur)s ที่อัตรา %(rate)s บาท ต่อ 1 %(cur)s"
+msgstr "แปลงจาก %(cur)s ที่ Exchange rate %(rate)s THB / 1 %(cur)s"
 
 msgid "Goods price (FOB)"
-msgstr "ราคาสินค้า (FOB)"
+msgstr "FOB (ราคาสินค้า)"
 
 msgid "Freight"
-msgstr "ค่าขนส่ง"
+msgstr "Freight (ค่าขนส่ง)"
 
 msgid "Insurance"
-msgstr "ค่าประกันภัย"
+msgstr "Insurance (ค่าประกันภัย)"
 
 msgid "Customs value (CIF) = FOB + freight + insurance"
-msgstr "มูลค่าศุลกากร (CIF) = FOB + ค่าขนส่ง + ค่าประกันภัย"
+msgstr "CIF = FOB + Freight + Insurance"
 
 #, python-format
 msgid "Import duty %(d)s%% = CIF × %(d)s%%"
-msgstr "อากรขาเข้า %(d)s%% = CIF × %(d)s%%"
+msgstr "Import duty %(d)s%% = CIF × %(d)s%%"
 
 #, python-format
 msgid "Import VAT %(v)s%% = (CIF + duty) × %(v)s%%"
-msgstr "VAT นำเข้า %(v)s%% = (CIF + อากร) × %(v)s%%"
+msgstr "Import VAT %(v)s%% = (CIF + Duty) × %(v)s%%"
 
 msgid "Total import tax"
-msgstr "ภาษีนำเข้ารวม"
+msgstr "Total import tax (ภาษีนำเข้ารวม)"
 
 msgid "What it means for the business"
-msgstr "ความหมายต่อธุรกิจ"
+msgstr "สรุปสำหรับธุรกิจ"
 
 msgid "Total paid at import (CIF + duty + VAT)"
-msgstr "เงินที่จ่ายตอนนำเข้า (CIF + อากร + VAT)"
+msgstr "Total paid at import (CIF + Duty + VAT)"
 
 msgid "Cash needed to get the goods out of customs"
 msgstr "เงินสดที่ต้องเตรียมเพื่อนำของออกจากด่าน"
 
 msgid "Landed cost (CIF + duty)"
-msgstr "ต้นทุนจริง (Landed cost = CIF + อากร)"
+msgstr "Landed cost (CIF + Duty)"
 
 msgid "Real cost of the goods: import VAT is reclaimed as input VAT"
-msgstr "ต้นทุนสินค้าจริง: VAT นำเข้าหักคืนเป็นภาษีซื้อได้"
+msgstr "ต้นทุนจริง · Import VAT ขอคืนเป็น Input VAT ได้"
 
 #, python-format
 msgid "Landed cost per unit (%(q)s units)"
-msgstr "ต้นทุนต่อชิ้น (%(q)s ชิ้น)"
+msgstr "Landed cost ต่อชิ้น (%(q)s ชิ้น)"
 
 msgid "All amounts in THB."
-msgstr "ทุกยอดเป็นเงินบาท"
+msgstr "ทุกยอดเป็น THB"
 
 msgid "Show all"
 msgstr "แสดงทั้งหมด"
@@ -312,46 +312,46 @@ msgid "Yearly"
 msgstr "รายปี"
 
 msgid "Sale amount (before VAT)"
-msgstr "ยอดขาย (ก่อน VAT)"
+msgstr "Amount (ก่อน VAT)"
 
 #, python-format
 msgid "VAT %(r)s%%"
 msgstr "VAT %(r)s%%"
 
 msgid "(export, zero-rated)"
-msgstr "(ส่งออก ได้ VAT 0%)"
+msgstr "(Export ได้ VAT 0%)"
 
 msgid "Total"
-msgstr "รวม"
+msgstr "Total"
 
 msgid "Monthly summary"
-msgstr "สรุปรายเดือน"
+msgstr "Summary"
 
 msgid "Imports"
-msgstr "นำเข้า"
+msgstr "Imports"
 
 msgid "Sales & exports"
-msgstr "ขาย & ส่งออก"
+msgstr "Sales & Exports"
 
 msgid "Language"
 msgstr "ภาษา"
 
 msgid "Settings (products & rates)"
-msgstr "ตั้งค่า (สินค้า & อัตราภาษี)"
+msgstr "Settings"
 
 #, python-format
 msgid "Import %(no)s"
-msgstr "รายการนำเข้า %(no)s"
+msgstr "Import %(no)s"
 
 msgid "qty"
-msgstr "จำนวน"
+msgstr "Qty"
 
 #, python-format
 msgid "Rates in force on %(date)s (stored with this entry): duty %(duty)s%%, VAT %(vat)s%%. Recorded %(created)s."
-msgstr "อัตราที่มีผลในวันที่ %(date)s (เก็บไว้กับรายการนี้): อากร %(duty)s%%, VAT %(vat)s%% · บันทึกเมื่อ %(created)s"
+msgstr "อัตราที่มีผลวันที่ %(date)s (เก็บไว้กับรายการนี้): Duty %(duty)s%%, VAT %(vat)s%% · บันทึกเมื่อ %(created)s"
 
 msgid "Documents"
-msgstr "เอกสาร"
+msgstr "Documents"
 
 msgid "Invoice:"
 msgstr "Invoice:"
@@ -360,207 +360,207 @@ msgid "none"
 msgstr "ไม่มี"
 
 msgid "Customs document:"
-msgstr "ใบขนสินค้า:"
+msgstr "Customs doc:"
 
 msgid "Note:"
-msgstr "หมายเหตุ:"
+msgstr "Note:"
 
 msgid "Edit"
 msgstr "แก้ไข"
 
 msgid "Back to imports"
-msgstr "กลับไปหน้านำเข้า"
+msgstr "กลับไป Imports"
 
 #, python-format
 msgid "Edit import %(no)s"
-msgstr "แก้ไขรายการนำเข้า %(no)s"
+msgstr "แก้ไข Import %(no)s"
 
 msgid "New import"
-msgstr "บันทึกการนำเข้า"
+msgstr "New import"
 
 msgid "Rates are looked up again for the entry's date and product. Every changed value is saved in the change history with your reason."
-msgstr "ระบบจะหาอัตราภาษีใหม่ตามวันที่และสินค้าของรายการ ทุกค่าที่เปลี่ยนจะถูกเก็บในประวัติการแก้ไขพร้อมเหตุผล"
+msgstr "ระบบหาอัตราใหม่ตาม Date และ Product ของรายการ · ทุกค่าที่เปลี่ยนถูกเก็บใน Change history พร้อม Reason"
 
 #, python-format
 msgid "Enter amounts in the invoice currency. Import duty %% comes from the product, VAT %% from the rate on the entry date; both are stored with the entry."
-msgstr "กรอกยอดตามสกุลเงินใน invoice · อากรขาเข้า %% มาจากสินค้า, VAT %% มาจากอัตราที่มีผลในวันที่ของรายการ ทั้งสองค่าถูกเก็บไว้กับรายการ"
+msgstr "กรอกยอดตาม Currency ใน Invoice · Import duty %% มาจาก Product, VAT %% มาจากอัตราที่มีผลในวันที่ของรายการ · ทั้งสองค่าเก็บไว้กับรายการ"
 
 msgid "Preview (not saved)"
-msgstr "ผลคำนวณ (ยังไม่บันทึก)"
+msgstr "Preview (ยังไม่บันทึก)"
 
 msgid "Date"
-msgstr "วันที่"
+msgstr "Date"
 
 msgid "Invoice"
 msgstr "Invoice"
 
 msgid "Product"
-msgstr "สินค้า"
+msgstr "Product"
 
 msgid "Cur."
-msgstr "สกุลเงิน"
+msgstr "Cur."
 
 msgid "Duty"
-msgstr "อากร"
+msgstr "Duty"
 
 msgid "Total tax"
-msgstr "ภาษีรวม"
+msgstr "Total tax"
 
 msgid "Landed cost"
-msgstr "ต้นทุนจริง"
+msgstr "Landed cost"
 
 msgid "Docs"
-msgstr "เอกสาร"
+msgstr "Docs"
 
 msgid "No imports yet."
-msgstr "ยังไม่มีรายการนำเข้า"
+msgstr "ยังไม่มีรายการ Import"
 
 #, python-format
 msgid "Sale %(no)s"
-msgstr "รายการขาย %(no)s"
+msgstr "Sale %(no)s"
 
 #, python-format
 msgid "VAT rate in force on %(date)s (stored with this entry): %(vat)s%%."
-msgstr "อัตรา VAT ที่มีผลในวันที่ %(date)s (เก็บไว้กับรายการนี้): %(vat)s%%"
+msgstr "VAT rate ที่มีผลวันที่ %(date)s (เก็บไว้กับรายการนี้): %(vat)s%%"
 
 #, python-format
 msgid "Exports are charged 0%%."
-msgstr "ส่งออกคิด VAT 0%%"
+msgstr "Export คิด VAT 0%%"
 
 #, python-format
 msgid "Recorded %(created)s."
 msgstr "· บันทึกเมื่อ %(created)s"
 
 msgid "Back to sales"
-msgstr "กลับไปหน้าขาย"
+msgstr "กลับไป Sales"
 
 #, python-format
 msgid "Edit sale %(no)s"
-msgstr "แก้ไขรายการขาย %(no)s"
+msgstr "แก้ไข Sale %(no)s"
 
 msgid "New sale / export"
-msgstr "บันทึกการขาย / ส่งออก"
+msgstr "New sale / Export"
 
 #, python-format
 msgid "Domestic sales charge VAT at the rate on the entry date. Exports to South Korea are zero-rated (VAT 0%%)."
-msgstr "ขายในประเทศคิด VAT ตามอัตราที่มีผลในวันที่ของรายการ · ส่งออกไปเกาหลีใต้คิด VAT 0%%"
+msgstr "Domestic คิด VAT ตามอัตราที่มีผลในวันที่ของรายการ · Export ไปเกาหลีคิด VAT 0%%"
 
 msgid "New sale"
-msgstr "บันทึกการขาย"
+msgstr "New sale"
 
 msgid "Type"
-msgstr "ประเภท"
+msgstr "Type"
 
 msgid "Customer"
-msgstr "ลูกค้า"
+msgstr "Customer"
 
 msgid "Amount"
-msgstr "ยอดขาย"
+msgstr "Amount"
 
 msgid "Export"
-msgstr "ส่งออก"
+msgstr "Export"
 
 msgid "Domestic"
-msgstr "ในประเทศ"
+msgstr "Domestic"
 
 msgid "No sales yet."
-msgstr "ยังไม่มีรายการขาย"
+msgstr "ยังไม่มีรายการ Sale"
 
 msgid "Monthly tax summary"
-msgstr "สรุปภาษีรายเดือน"
+msgstr "Tax summary รายเดือน"
 
 msgid "Download CSV"
-msgstr "ดาวน์โหลด CSV"
+msgstr "Download CSV"
 
 #, python-format
 msgid "Import tax paid (%(n)s imports)"
-msgstr "ภาษีนำเข้าที่จ่าย (%(n)s รายการ)"
+msgstr "Import tax ที่จ่าย (%(n)s รายการ)"
 
 #, python-format
 msgid "Sales (%(d)s domestic · %(x)s export)"
-msgstr "ยอดขาย (ในประเทศ %(d)s · ส่งออก %(x)s)"
+msgstr "Sales (Domestic %(d)s · Export %(x)s)"
 
 msgid "Output VAT"
-msgstr "ภาษีขาย (output VAT)"
+msgstr "Output VAT (ภาษีขาย)"
 
 #, python-format
 msgid "Export (0%%)"
-msgstr "ส่งออก (0%%)"
+msgstr "Export (0%%)"
 
 msgid "Net VAT (output − input)"
-msgstr "VAT สุทธิ (ภาษีขาย − ภาษีซื้อ)"
+msgstr "Net VAT (Output − Input)"
 
 msgid "Refundable / carried forward"
 msgstr "ขอคืนได้ / ยกไปหักเดือนหน้า"
 
 msgid "Payable to the Revenue Department"
-msgstr "ต้องชำระให้กรมสรรพากร"
+msgstr "ต้องจ่ายให้สรรพากร"
 
 msgid "Customs value (CIF)"
-msgstr "มูลค่าศุลกากร (CIF)"
+msgstr "CIF (มูลค่าศุลกากร)"
 
 msgid "Import duty"
-msgstr "อากรขาเข้า"
+msgstr "Import duty (อากรขาเข้า)"
 
 msgid "Import VAT (input VAT)"
-msgstr "VAT นำเข้า (ภาษีซื้อ)"
+msgstr "Input VAT (ภาษีซื้อ)"
 
 msgid "Sales"
-msgstr "การขาย"
+msgstr "Sales"
 
 msgid "Domestic sales (before VAT)"
-msgstr "ขายในประเทศ (ก่อน VAT)"
+msgstr "Domestic sales (ก่อน VAT)"
 
 #, python-format
 msgid "Export sales (VAT 0%%)"
-msgstr "ยอดส่งออก (VAT 0%%)"
+msgstr "Export sales (VAT 0%%)"
 
 msgid "Net VAT payable"
-msgstr "VAT สุทธิที่ต้องชำระ"
+msgstr "Net VAT"
 
 msgid "All amounts in THB. The CSV also lists every entry of the month with the rates it was recorded at."
-msgstr "ทุกยอดเป็นเงินบาท · ไฟล์ CSV มีทุกรายการของเดือนพร้อมอัตราที่ใช้ตอนบันทึก"
+msgstr "ทุกยอดเป็น THB · CSV มีทุกรายการของเดือนพร้อมอัตราที่ใช้"
 
 msgid "Imports this month"
-msgstr "รายการนำเข้าเดือนนี้"
+msgstr "Imports เดือนนี้"
 
 msgid "tax"
-msgstr "ภาษี"
+msgstr "tax"
 
 msgid "None"
 msgstr "ไม่มี"
 
 msgid "Sales this month"
-msgstr "รายการขายเดือนนี้"
+msgstr "Sales เดือนนี้"
 
 msgid "Yearly tax summary"
-msgstr "สรุปภาษีรายปี"
+msgstr "Tax summary รายปี"
 
 msgid "Year"
 msgstr "ปี"
 
 msgid "Overview for the owner: tax paid, VAT position and exports month by month. Click a month to see its entries."
-msgstr "ภาพรวมสำหรับผู้บริหาร: ภาษีที่จ่าย สถานะ VAT และยอดส่งออกรายเดือน คลิกชื่อเดือนเพื่อดูรายการของเดือนนั้น"
+msgstr "ภาพรวมทั้งปี: ภาษีที่จ่าย, Net VAT และ Export รายเดือน · คลิกชื่อเดือนเพื่อดูรายการ"
 
 msgid "Month"
 msgstr "เดือน"
 
 msgid "Net VAT"
-msgstr "VAT สุทธิ"
+msgstr "Net VAT"
 
 msgid "Net VAT cumulative"
-msgstr "VAT สุทธิสะสม"
+msgstr "Net VAT สะสม"
 
 #, python-format
 msgid "Total %(year)s"
-msgstr "รวมปี %(year)s"
+msgstr "Total %(year)s"
 
 msgid "All amounts in THB. Net VAT: negative (green) = VAT credit to reclaim or carry forward; positive (red) = VAT to pay."
-msgstr "ทุกยอดเป็นเงินบาท · VAT สุทธิ: ติดลบ (เขียว) = ขอคืนหรือยกไปหักได้ · บวก (แดง) = ต้องชำระ"
+msgstr "ทุกยอดเป็น THB · Net VAT ติดลบ (เขียว) = ขอคืน / ยกไปหักได้ · บวก (แดง) = ต้องจ่าย"
 
 msgid "Nothing changed."
 msgstr "ไม่มีอะไรเปลี่ยน"
 
 #, python-format
 msgid "Saved. %(n)d value(s) changed; see the change history below."
-msgstr "บันทึกแล้ว เปลี่ยน %(n)d ค่า ดูประวัติการแก้ไขด้านล่าง"
+msgstr "บันทึกแล้ว · เปลี่ยน %(n)d ค่า ดู Change history ด้านล่าง"

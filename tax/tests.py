@@ -235,7 +235,7 @@ class LanguageTests(TestCase):
 
     def test_thai_by_default(self):
         r = self.client.get("/summary/?month=2026-12")
-        self.assertContains(r, "สรุปภาษีรายเดือน")
+        self.assertContains(r, "Tax summary รายเดือน")
         self.assertContains(r, "19,647.00")
 
     def test_switch_to_english_and_back(self):
@@ -243,14 +243,14 @@ class LanguageTests(TestCase):
         self.assertContains(r, "Monthly tax summary")
         self.assertContains(r, "19,647.00")
         r = self.client.post("/i18n/setlang/", {"language": "th", "next": "/summary/"}, follow=True)
-        self.assertContains(r, "สรุปภาษีรายเดือน")
+        self.assertContains(r, "Tax summary รายเดือน")
 
     def test_validation_messages_are_translated(self):
         r = self.client.post("/imports/new/", {
             "date": "2026-12-01", "invoice_no": "X", "product": self.album.pk, "quantity": 1,
             "currency": "KRW", "exchange_rate": "40", "fob": "1", "freight": "0", "insurance": "0", "save": "",
         })
-        self.assertContains(r, "อัตราแลกเปลี่ยน")
+        self.assertContains(r, "กรอก Exchange rate กลับด้าน")
 
 
 @override_settings(LANGUAGE_CODE="en")
