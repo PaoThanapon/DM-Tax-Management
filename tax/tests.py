@@ -120,6 +120,11 @@ class PageTests(TestCase):
         self.assertContains(r, "Exchange rate must be 1 for THB.")
         self.assertEqual(ImportEntry.objects.count(), 0)
 
+    def test_krw_rate_entered_backwards_is_rejected(self):
+        r = self.client.post("/imports/new/", {**self.form, "currency": "KRW", "exchange_rate": "40", "save": ""})
+        self.assertContains(r, "Did you enter THB→KRW")
+        self.assertEqual(ImportEntry.objects.count(), 0)
+
     def test_monthly_summary_and_csv(self):
         day = datetime.date(2026, 12, 5)
         ImportEntry.objects.create(date=day, invoice_no="I", product=self.album, fob=100_000, freight=10_000, insurance=1_000)

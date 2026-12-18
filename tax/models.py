@@ -59,7 +59,8 @@ class Entry(models.Model):
     quantity = models.PositiveIntegerField(default=1)
     currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.THB)
     exchange_rate = models.DecimalField(
-        max_digits=12, decimal_places=6, default=1, help_text="THB per 1 unit of the currency"
+        max_digits=12, decimal_places=6, default=1, verbose_name="exchange rate (THB per 1 KRW)",
+        help_text="1 KRW = ? THB, e.g. 0.025. THB entries use 1."
     )
     vat_rate = rate_field(editable=False)
     invoice_file = models.FileField(upload_to="invoices/%Y/%m/", blank=True)
@@ -75,6 +76,9 @@ class Entry(models.Model):
             raise ValidationError({"exchange_rate": "Exchange rate must be 1 for THB."})
         if self.exchange_rate is not None and self.exchange_rate <= 0:
             raise ValidationError({"exchange_rate": "Exchange rate must be positive."})
+        if self.currency == Currency.KRW and self.exchange_rate is not None and self.exchange_rate >= 1:
+            raise ValidationError({"exchange_rate":
+                "1 KRW is worth less than 1 THB (about 0.025). Did you enter THB→KRW (e.g. 40) instead?"})
         if self.date and self._state.adding:
             try:
                 VatRate.on(self.date)
