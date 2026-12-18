@@ -19,7 +19,7 @@ def monthly_summary(year, month):
     domestic = sales.filter(sale_type=SaleEntry.SaleType.DOMESTIC)
     export = sales.filter(sale_type=SaleEntry.SaleType.EXPORT)
 
-    imp = _sums(imports, "cif", "duty", "vat", "total_tax", "landed_cost")
+    imp = _sums(imports, "cif", "duty", "vat", "total_tax", "landed_cost", "total_paid")
     dom = _sums(domestic, "amount_thb", "vat", "total")
     exp = _sums(export, "amount_thb", "vat", "total")
     return {
@@ -43,6 +43,8 @@ def write_monthly_csv(out, year, month):
     w.writerow(["Import duty", s["imp"]["duty"]])
     w.writerow(["Import VAT (input VAT)", s["imp"]["vat"]])
     w.writerow(["Total import tax", s["imp"]["total_tax"]])
+    w.writerow(["Landed cost (CIF + duty)", s["imp"]["landed_cost"]])
+    w.writerow(["Total paid at import (CIF + duty + VAT)", s["imp"]["total_paid"]])
     w.writerow(["Domestic sales (before VAT)", s["dom"]["amount_thb"]])
     w.writerow(["Output VAT (domestic sales)", s["dom"]["vat"]])
     w.writerow(["Export sales (VAT 0%)", s["exp"]["amount_thb"]])
@@ -53,13 +55,13 @@ def write_monthly_csv(out, year, month):
     w.writerow([
         "Date", "Invoice", "Supplier", "Product", "Qty", "Currency", "Exchange rate",
         "FOB (THB)", "Freight (THB)", "Insurance (THB)", "CIF", "Duty %", "Duty",
-        "VAT %", "VAT", "Total tax", "Landed cost",
+        "VAT %", "VAT", "Total tax", "Landed cost", "Total paid",
     ])
     for e in s["imports"]:
         w.writerow([
             e.date, e.invoice_no, e.supplier, e.product.name, e.quantity, e.currency, e.exchange_rate,
             e.fob_thb, e.freight_thb, e.insurance_thb, e.cif, e.duty_rate, e.duty,
-            e.vat_rate, e.vat, e.total_tax, e.landed_cost,
+            e.vat_rate, e.vat, e.total_tax, e.landed_cost, e.total_paid,
         ])
     w.writerow([])
 

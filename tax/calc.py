@@ -27,7 +27,8 @@ class ImportTax:
     duty: Decimal
     vat: Decimal
     total_tax: Decimal
-    landed_cost: Decimal  # real cost of the goods: CIF + all import taxes
+    landed_cost: Decimal  # cost of the goods: CIF + duty (import VAT is reclaimed as input VAT)
+    total_paid: Decimal   # cash paid out for the shipment: CIF + duty + import VAT
 
 
 def calculate_import_tax(fob, freight, insurance, duty_rate, vat_rate, exchange_rate=1) -> ImportTax:
@@ -41,7 +42,7 @@ def calculate_import_tax(fob, freight, insurance, duty_rate, vat_rate, exchange_
     duty = money(cif * Decimal(duty_rate) / 100)
     vat = money((cif + duty) * Decimal(vat_rate) / 100)
     total_tax = duty + vat
-    return ImportTax(fob, freight, insurance, cif, duty, vat, total_tax, cif + total_tax)
+    return ImportTax(fob, freight, insurance, cif, duty, vat, total_tax, cif + duty, cif + total_tax)
 
 
 @dataclass(frozen=True)

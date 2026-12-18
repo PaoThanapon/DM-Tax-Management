@@ -25,10 +25,10 @@ class EntryAdmin(admin.ModelAdmin):
 
 @admin.register(ImportEntry)
 class ImportEntryAdmin(EntryAdmin):
-    list_display = ["date", "invoice_no", "product", "currency", "cif", "duty", "vat", "total_tax", "landed_cost"]
+    list_display = ["date", "invoice_no", "product", "currency", "cif", "duty", "vat", "total_tax", "landed_cost", "total_paid"]
     readonly_fields = [
         "duty_rate", "vat_rate", "fob_thb", "freight_thb", "insurance_thb",
-        "cif", "duty", "vat", "total_tax", "landed_cost",
+        "cif", "duty", "vat", "total_tax", "landed_cost", "total_paid",
     ]
 
 

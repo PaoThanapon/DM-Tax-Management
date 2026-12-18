@@ -36,12 +36,14 @@ CIF        = FOB + freight + insurance
 Duty       = CIF × duty %
 Import VAT = (CIF + duty) × VAT %
 Total tax  = duty + import VAT
-Landed cost = CIF + total tax
+Landed cost = CIF + duty            (real cost: import VAT is reclaimed as input VAT)
+Total paid  = CIF + duty + import VAT (cash needed at customs)
 Sale VAT   = amount × VAT %   (export: 0%)
 ```
 
 Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
-→ CIF 111,000 · duty 11,100 · VAT 8,547 · total 19,647.
+→ CIF 111,000 · duty 11,100 · VAT 8,547 · total 19,647
+→ landed cost 122,100 · total paid 130,647.
 
 ## Changing rates without breaking history
 

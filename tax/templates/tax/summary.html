@@ -34,7 +34,8 @@
     <tr><td>Customs value (CIF)</td><td class="num">{{ imp.cif|floatformat:"2g" }}</td></tr>
     <tr><td>Import duty</td><td class="num">{{ imp.duty|floatformat:"2g" }}</td></tr>
     <tr><td>Import VAT (input VAT)</td><td class="num">{{ imp.vat|floatformat:"2g" }}</td></tr>
-    <tr><td>Landed cost</td><td class="num">{{ imp.landed_cost|floatformat:"2g" }}</td></tr>
+    <tr><td>Landed cost (CIF + duty)</td><td class="num">{{ imp.landed_cost|floatformat:"2g" }}</td></tr>
+    <tr><td>Total paid at import (CIF + duty + VAT)</td><td class="num">{{ imp.total_paid|floatformat:"2g" }}</td></tr>
     <tr class="table-light"><th colspan="2">Sales</th></tr>
     <tr><td>Domestic sales (before VAT)</td><td class="num">{{ dom.amount_thb|floatformat:"2g" }}</td></tr>
     <tr><td>Output VAT</td><td class="num">{{ dom.vat|floatformat:"2g" }}</td></tr>

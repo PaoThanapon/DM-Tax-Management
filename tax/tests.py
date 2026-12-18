@@ -15,7 +15,8 @@ class ImportTaxTests(SimpleTestCase):
         self.assertEqual(r.duty, D("11100.00"))
         self.assertEqual(r.vat, D("8547.00"))
         self.assertEqual(r.total_tax, D("19647.00"))
-        self.assertEqual(r.landed_cost, D("130647.00"))
+        self.assertEqual(r.landed_cost, D("122100.00"))  # import VAT is reclaimable, so not a cost
+        self.assertEqual(r.total_paid, D("130647.00"))
 
     def test_krw_converted_to_thb_before_tax(self):
         # 4,000,000 KRW at 0.025 THB/KRW = 100,000 THB -> same result as the example
@@ -105,6 +106,8 @@ class PageTests(TestCase):
         self.assertContains(r, "111,000.00")
         self.assertContains(r, "8,547.00")
         self.assertContains(r, "19,647.00")
+        self.assertContains(r, "122,100.00")  # landed cost
+        self.assertContains(r, "130,647.00")  # total paid
         self.assertEqual(ImportEntry.objects.count(), 0)
 
     def test_save_import_redirects_to_detail(self):

@@ -10,7 +10,9 @@
     <tr><td>Import duty {{ e.duty_rate|floatformat:"-2" }}% = CIF × {{ e.duty_rate|floatformat:"-2" }}%</td><td class="num">{{ e.duty|floatformat:"2g" }}</td></tr>
     <tr><td>Import VAT {{ e.vat_rate|floatformat:"-2" }}% = (CIF + duty) × {{ e.vat_rate|floatformat:"-2" }}%</td><td class="num">{{ e.vat|floatformat:"2g" }}</td></tr>
     <tr class="table-warning"><th>Total import tax</th><th class="num">{{ e.total_tax|floatformat:"2g" }}</th></tr>
-    <tr class="table-success"><th>Landed cost (CIF + import tax)</th><th class="num">{{ e.landed_cost|floatformat:"2g" }}</th></tr>
+    <tr class="table-light"><th colspan="2">What it means for the business</th></tr>
+    <tr><td>Total paid at import (CIF + duty + VAT)<div class="small text-muted">Cash needed to get the goods out of customs</div></td><td class="num">{{ e.total_paid|floatformat:"2g" }}</td></tr>
+    <tr class="table-success"><th>Landed cost (CIF + duty)<div class="small fw-normal text-muted">Real cost of the goods: import VAT is reclaimed as input VAT</div></th><th class="num">{{ e.landed_cost|floatformat:"2g" }}</th></tr>
     {% if e.quantity > 1 %}
     <tr><td>Landed cost per unit ({{ e.quantity }} units)</td><td class="num">{{ e.unit_landed_cost|floatformat:"2g" }}</td></tr>
     {% endif %}

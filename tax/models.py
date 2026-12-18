@@ -111,7 +111,8 @@ class ImportEntry(Entry):
     duty = money_field(editable=False)
     vat = money_field(editable=False)
     total_tax = money_field(editable=False)
-    landed_cost = money_field(editable=False)
+    landed_cost = money_field(editable=False, help_text="CIF + duty: real cost (import VAT is reclaimable)")
+    total_paid = money_field(editable=False, help_text="CIF + duty + import VAT: cash paid out")
 
     class Meta(Entry.Meta):
         verbose_name_plural = "import entries"
@@ -133,7 +134,7 @@ class ImportEntry(Entry):
         )
         self.fob_thb, self.freight_thb, self.insurance_thb = r.fob, r.freight, r.insurance
         self.cif, self.duty, self.vat = r.cif, r.duty, r.vat
-        self.total_tax, self.landed_cost = r.total_tax, r.landed_cost
+        self.total_tax, self.landed_cost, self.total_paid = r.total_tax, r.landed_cost, r.total_paid
 
 
 class SaleEntry(Entry):
