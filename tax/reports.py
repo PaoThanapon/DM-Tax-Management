@@ -29,6 +29,7 @@ def monthly_summary(year, month):
         "imp": imp,
         "dom": dom,
         "exp": exp,
+        "exports_missing_doc": export.filter(customs_doc="").count(),
         "sales_total": dom["amount_thb"] + exp["amount_thb"],
         # Output VAT (domestic sales) minus input VAT (paid at customs) = VAT to pay (+) or reclaim (-).
         "net_vat": dom["vat"] - imp["vat"],

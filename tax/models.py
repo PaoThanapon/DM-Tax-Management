@@ -184,6 +184,8 @@ class SaleEntry(Entry):
     sale_type = models.CharField(_("sale type"), max_length=10, choices=SaleType.choices, default=SaleType.DOMESTIC)
     customer = models.CharField(_("customer"), max_length=200, blank=True)
     amount = money_field(_("amount"), help_text=_("Sale amount before VAT, in the chosen currency"))
+    # Export declaration: the evidence for charging VAT 0%. Optional because it often arrives after the sale.
+    customs_doc = models.FileField(_("customs document"), upload_to="customs/%Y/%m/", blank=True)
 
     amount_thb = money_field(_("amount (THB)"), editable=False)
     vat = money_field(_("VAT"), editable=False)
@@ -197,11 +199,21 @@ class SaleEntry(Entry):
         return f"{self.invoice_no} ({self.date})"
 
     @property
+    def is_export(self):
+        return self.sale_type == self.SaleType.EXPORT
+
+    @property
+    def missing_customs_doc(self):
+        return self.is_export and not self.customs_doc
+
+    @property
     def effective_vat_rate(self):
         """vat_rate keeps the domestic VAT of that date; exports are zero-rated."""
         return Decimal(0) if self.sale_type == self.SaleType.EXPORT else self.vat_rate
 
     def compute(self):
+        if not self.is_export:
+            self.customs_doc = ""  # only exports carry an export declaration
         r = calculate_sale_tax(
             self.amount, self.vat_rate, self.sale_type == self.SaleType.EXPORT, self.exchange_rate
         )

@@ -31,7 +31,7 @@ class SaleEntryForm(EntryForm):
         model = SaleEntry
         fields = [
             "date", "invoice_no", "sale_type", "customer", "product", "quantity",
-            "currency", "exchange_rate", "amount", "invoice_file", "note",
+            "currency", "exchange_rate", "amount", "invoice_file", "customs_doc", "note",
         ]
         widgets = {"date": DATE, "note": NOTE}
 

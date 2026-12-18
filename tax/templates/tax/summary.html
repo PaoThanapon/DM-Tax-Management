@@ -30,6 +30,10 @@
   </div></div>
 </div>
 
+{% if exports_missing_doc %}
+<div class="alert alert-warning">⚠️ {% blocktranslate count n=exports_missing_doc %}{{ n }} export this month has no customs doc yet. It is the evidence for VAT 0%; collect it before filing.{% plural %}{{ n }} exports this month have no customs doc yet. They are the evidence for VAT 0%; collect them before filing.{% endblocktranslate %}</div>
+{% endif %}
+
 <table class="table table-bordered bg-white" style="max-width:640px">
   <tbody>
     <tr class="table-light"><th colspan="2">{% translate "Imports" %}</th></tr>

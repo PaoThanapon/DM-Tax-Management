@@ -6,6 +6,13 @@
 {% include "tax/_sale_breakdown.html" %}
 <p class="small text-muted">{% blocktranslate with date=e.date vat=e.vat_rate %}VAT rate in force on {{ date }} (stored with this entry): {{ vat }}%.{% endblocktranslate %}{% if e.sale_type == "EXPORT" %} {% translate "Exports are charged 0%." %}{% endif %} {% blocktranslate with created=e.created_at %}Recorded {{ created }}.{% endblocktranslate %}</p>
 <p>{% translate "Invoice:" %} {% if e.invoice_file %}<a href="{{ e.invoice_file.url }}">{{ e.invoice_file.name }}</a>{% else %}<span class="text-muted">{% translate "none" %}</span>{% endif %}</p>
+{% if e.is_export %}
+  {% if e.customs_doc %}
+    <p>{% translate "Customs document:" %} <a href="{{ e.customs_doc.url }}">{{ e.customs_doc.name }}</a></p>
+  {% else %}
+    <div class="alert alert-warning">⚠️ {% translate "No customs doc yet. It is the evidence for charging VAT 0% on this export; attach it with Edit when it arrives." %}</div>
+  {% endif %}
+{% endif %}
 {% if e.note %}<p>{% translate "Note:" %} {{ e.note|linebreaksbr }}</p>{% endif %}
 {% include "tax/_history.html" %}
 <a href="{% url 'sale_edit' e.pk %}" class="btn btn-primary btn-sm">{% translate "Edit" %}</a>

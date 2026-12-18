@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 20:49+0700\n"
+"POT-Creation-Date: 2026-12-18 21:19+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -470,6 +470,10 @@ msgstr "Export คิด VAT 0%%"
 msgid "Recorded %(created)s."
 msgstr "· บันทึกเมื่อ %(created)s"
 
+#, python-format
+msgid "No customs doc yet. It is the evidence for charging VAT 0%% on this export; attach it with Edit when it arrives."
+msgstr "ยังไม่มีใบขนสินค้าขาออก ซึ่งเป็นหลักฐานของการคิด VAT 0%% · ได้เอกสารแล้วแนบผ่านปุ่ม แก้ไข"
+
 msgid "Back to sales"
 msgstr "กลับไป Sales"
 
@@ -501,6 +505,13 @@ msgstr "Export"
 
 msgid "Domestic"
 msgstr "Domestic"
+
+#, python-format
+msgid "No customs doc yet: needed as evidence for VAT 0%%"
+msgstr "ยังไม่มีใบขนสินค้า: ต้องใช้เป็นหลักฐาน VAT 0%%"
+
+msgid "Customs doc missing"
+msgstr "ยังไม่มีใบขนสินค้า"
 
 msgid "No sales yet."
 msgstr "ยังไม่มีรายการ Sale"
@@ -534,6 +545,11 @@ msgstr "ขอคืนได้ / ยกไปหักเดือนหน้
 
 msgid "Payable to the Revenue Department"
 msgstr "ต้องจ่ายให้สรรพากร"
+
+#, python-format
+msgid "%(n)s export this month has no customs doc yet. It is the evidence for VAT 0%%; collect it before filing."
+msgid_plural "%(n)s exports this month have no customs doc yet. They are the evidence for VAT 0%%; collect them before filing."
+msgstr[0] "มี Export %(n)s รายการในเดือนนี้ที่ยังไม่มีใบขนสินค้า ซึ่งเป็นหลักฐานของ VAT 0%% · ควรเก็บให้ครบก่อนยื่นภาษี"
 
 msgid "Customs value (CIF)"
 msgstr "มูลค่าศุลกากร (CIF)"

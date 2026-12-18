@@ -39,6 +39,11 @@
     else if (fx.value === "1") fx.value = "";  // make the user type the real rate
   }
   if (cur && fx) { cur.addEventListener("change", syncFx); syncFx(); }
+
+  // Sales: the customs document (export declaration) is only asked for exports.
+  const st = document.getElementById("id_sale_type"), doc = document.getElementById("id_customs_doc");
+  function syncDoc() { doc.closest("div").hidden = st.value !== "EXPORT"; }
+  if (st && doc) { st.addEventListener("change", syncDoc); syncDoc(); }
 </script>
 </body>
 </html>
