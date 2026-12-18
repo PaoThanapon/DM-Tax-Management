@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 20:41+0700\n"
+"POT-Creation-Date: 2026-12-18 20:49+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -603,3 +603,12 @@ msgstr "ไม่มีอะไรเปลี่ยน"
 #, python-format
 msgid "Saved. %(n)d value(s) changed; see the change history below."
 msgstr "บันทึกแล้ว · เปลี่ยน %(n)d ค่า ดู Change history ด้านล่าง"
+
+msgid "Django site admin"
+msgstr ""
+
+msgid "Django administration"
+msgstr "ตั้งค่าระบบ (Settings)"
+
+msgid "Back to the app"
+msgstr "กลับหน้าหลัก"

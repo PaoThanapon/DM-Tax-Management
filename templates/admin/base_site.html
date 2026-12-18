@@ -1,0 +1,32 @@
+{% extends "admin/base.html" %}{% load i18n %}
+{# Same as Django's base_site.html, plus a link back to the app and the TH | EN switch. #}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  #branding { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .app-back { color: var(--header-link-color); font-size: 0.875rem; }
+  .lang-switch { display: inline-flex; gap: 2px; margin: 0; }
+  .lang-switch button { background: none; border: 1px solid var(--header-link-color); color: var(--header-link-color);
+                        padding: 2px 8px; font-size: 0.75rem; cursor: pointer; border-radius: 4px; }
+  .lang-switch button.active { background: var(--header-link-color); color: var(--header-bg); }
+</style>
+{% endblock %}
+
+{% block branding %}
+{% get_current_language as LANG %}
+<div id="site-name"><a href="{% url 'admin:index' %}">{{ site_header|default:_('Django administration') }}</a></div>
+<a class="app-back" href="{% url 'summary' %}">← {% translate "Back to the app" %}</a>
+<form class="lang-switch" action="{% url 'set_language' %}" method="post" aria-label="{% translate 'Language' %}">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <button name="language" value="th" class="{% if LANG == 'th' %}active{% endif %}">TH</button>
+  <button name="language" value="en" class="{% if LANG == 'en' %}active{% endif %}">EN</button>
+</form>
+{% if user.is_anonymous %}
+  {% include "admin/color_theme_toggle.html" %}
+{% endif %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}

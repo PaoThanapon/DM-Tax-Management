@@ -289,3 +289,18 @@ class YearlySummaryTests(TestCase):
     def test_period_switch_links(self):
         self.assertContains(self.client.get("/summary/?month=2026-03"), 'href="/summary/year/?year=2026"')
         self.assertContains(self.client.get("/summary/year/?year=2026"), 'href="/summary/"')
+
+
+class AdminLanguageSwitchTests(TestCase):
+    def test_admin_has_language_switch_and_back_link(self):
+        from django.contrib.auth.models import User
+        self.client.force_login(User.objects.create_superuser("a", password="a"))
+        for url in ["/admin/", "/admin/tax/product/"]:
+            r = self.client.get(url)
+            self.assertContains(r, 'name="language" value="en"')
+            self.assertContains(r, 'href="/summary/"')
+        r = self.client.post("/i18n/setlang/", {"language": "en", "next": "/admin/"}, follow=True)
+        self.assertContains(r, "Back to the app")
+
+    def test_login_page_has_language_switch(self):
+        self.assertContains(self.client.get("/admin/login/"), 'name="language" value="th"')

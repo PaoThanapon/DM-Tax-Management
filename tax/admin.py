@@ -5,6 +5,7 @@ from .models import DutyRate, EntryChange, ImportEntry, Product, SaleEntry, VatR
 
 admin.site.site_header = _("K-POP Tax Management – Settings")
 admin.site.site_title = "K-POP Tax"
+admin.site.site_url = None  # replaced by the "Back to the app" link in templates/admin/base_site.html
 
 
 class DutyRateInline(admin.TabularInline):
