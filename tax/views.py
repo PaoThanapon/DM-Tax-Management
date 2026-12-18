@@ -1,15 +1,18 @@
+import copy
 import datetime
 
+from django.contrib import messages
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
-from .forms import ImportEntryForm, SaleEntryForm
-from .models import ImportEntry, SaleEntry
+from .forms import ImportEditForm, ImportEntryForm, SaleEditForm, SaleEntryForm
+from .models import EntryChange, ImportEntry, SaleEntry
 from .reports import monthly_summary, write_monthly_csv
 
 KINDS = {
-    "import": (ImportEntry, ImportEntryForm, "tax/import_detail.html"),
-    "sale": (SaleEntry, SaleEntryForm, "tax/sale_detail.html"),
+    "import": (ImportEntry, ImportEntryForm, ImportEditForm),
+    "sale": (SaleEntry, SaleEntryForm, SaleEditForm),
 }
 
 
@@ -34,25 +37,52 @@ def entry_list(request, kind):
 
 
 def entry_create(request, kind):
-    model, form_class, _ = KINDS[kind]
+    return _entry_form(request, kind, None)
+
+
+def entry_edit(request, kind, pk):
+    return _entry_form(request, kind, get_object_or_404(KINDS[kind][0], pk=pk))
+
+
+def _entry_form(request, kind, original):
+    """Create (original=None) or edit an entry. 'Preview' computes without saving.
+    An edit stores the reason and every changed value in EntryChange."""
+    model, create_form, edit_form = KINDS[kind]
+    form_class = edit_form if original else create_form
+    instance = copy.deepcopy(original) if original else None  # keep original untouched for the diff
+    form = form_class(request.POST or None, request.FILES or None, instance=instance)
     preview = None
-    form = form_class(request.POST or None, request.FILES or None)
+
     if request.method == "POST" and form.is_valid():
         entry = form.save(commit=False)
+        entry.prepare()  # rates for the entry's date + computed amounts
         if "preview" in request.POST:
-            entry.prepare()  # compute with today's rates, nothing saved
             preview = entry
-        else:
+        elif original is None:
             entry.save()
             return redirect(f"{kind}_detail", pk=entry.pk)
-    elif request.method == "GET":
+        else:
+            changes = EntryChange.diff(original, entry)
+            if not changes:
+                messages.info(request, "Nothing changed.")
+                return redirect(f"{kind}_detail", pk=entry.pk)
+            with transaction.atomic():
+                entry.save()
+                EntryChange.objects.create(
+                    kind=kind, entry_id=entry.pk, reason=form.cleaned_data["reason"], changes=changes
+                )
+            messages.success(request, f"Saved. {len(changes)} value(s) changed; see the change history below.")
+            return redirect(f"{kind}_detail", pk=entry.pk)
+    elif request.method == "GET" and original is None:
         form.initial.setdefault("date", datetime.date.today())
-    return render(request, f"tax/{kind}_form.html", {"form": form, "preview": preview})
+
+    return render(request, f"tax/{kind}_form.html", {"form": form, "preview": preview, "original": original})
 
 
 def entry_detail(request, kind, pk):
-    model, _, template = KINDS[kind]
-    return render(request, template, {"e": get_object_or_404(model, pk=pk)})
+    entry = get_object_or_404(KINDS[kind][0], pk=pk)
+    history = EntryChange.objects.filter(kind=kind, entry_id=pk)
+    return render(request, f"tax/{kind}_detail.html", {"e": entry, "history": history})
 
 
 def summary(request):

@@ -47,9 +47,13 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
 
 ## Changing rates without breaking history
 
-- Duty % is set per product; VAT % is a dated history (`VatRate.effective_from`).
-- When an entry is created it **copies** the duty % and the VAT % in force on its date,
-  and stores the computed THB amounts. Changing settings later never changes saved entries.
+- Duty % (per product) and VAT % are **histories with effective dates** (`DutyRate`, `VatRate`).
+  A rate change is a new row; old rows stay.
+- On every save, an entry looks up the rates **in force on its own date** and stores them with
+  the computed THB amounts. So changing settings never changes saved entries, and correcting an
+  old entry (e.g. wrong product or date) still gets the right rates for that date.
+- Entries are edited in the app (`/imports/<id>/edit/`); each edit needs a reason and is stored in
+  `EntryChange` with every old → new value, shown on the entry's page.
 
 ## Test
 

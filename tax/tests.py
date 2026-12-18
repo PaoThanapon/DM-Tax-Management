@@ -4,7 +4,7 @@ from decimal import Decimal as D
 from django.test import SimpleTestCase, TestCase
 
 from .calc import calculate_import_tax, calculate_sale_tax
-from .models import ImportEntry, Product, SaleEntry, VatRate
+from .models import DutyRate, EntryChange, ImportEntry, Product, SaleEntry, VatRate
 
 
 class ImportTaxTests(SimpleTestCase):
@@ -42,45 +42,71 @@ class SaleTaxTests(SimpleTestCase):
         self.assertEqual(r.total, D("1000.00"))
 
 
-class RateSnapshotTests(TestCase):
-    """Changing settings must not change entries that were already saved."""
+def make_album():
+    album = Product.objects.create(sku="ALB-001", name="Album")
+    DutyRate.objects.create(product=album, rate=10, effective_from=datetime.date(2000, 1, 1))
+    return album
+
+
+class RateByDateTests(TestCase):
+    """Rates come from the entry's date. Saved entries never change when settings change;
+    a corrected entry gets the rates in force on its (new) date / for its (new) product."""
 
     def setUp(self):
-        self.album = Product.objects.create(sku="ALB-001", name="Album", duty_rate=10)
+        self.album = make_album()
         self.day = datetime.date(2026, 12, 1)
+        self.change_day = datetime.date(2026, 12, 15)
 
     def make_import(self, **kw):
         return ImportEntry.objects.create(
-            date=kw.pop("date", self.day), invoice_no="INV-1", product=self.album,
+            date=kw.pop("date", self.day), invoice_no="INV-1", product=kw.pop("product", self.album),
             fob=100_000, freight=10_000, insurance=1_000, **kw,
         )
+
+    def raise_rates(self):
+        DutyRate.objects.create(product=self.album, rate=20, effective_from=self.change_day)
+        VatRate.objects.create(rate=10, effective_from=self.change_day)
 
     def test_brief_example_through_the_model(self):
         e = self.make_import()
         self.assertEqual((e.cif, e.duty, e.vat, e.total_tax), (111000, 11100, 8547, 19647))
 
-    def test_old_import_keeps_its_numbers_after_rates_change(self):
-        old = self.make_import()
+    def test_saved_entries_do_not_change_when_rates_change(self):
+        before = self.make_import()
+        after = self.make_import(date=datetime.date(2026, 12, 20))  # saved before the new rates existed
+        self.raise_rates()
+        for e in (before, after):
+            e.refresh_from_db()
+            self.assertEqual((e.duty_rate, e.vat_rate, e.total_tax), (10, 7, 19647))
 
-        self.album.duty_rate = 20
-        self.album.save()
-        VatRate.objects.create(rate=10, effective_from=datetime.date(2026, 12, 15))
+    def test_new_entries_use_rates_for_their_date(self):
+        self.raise_rates()
+        self.assertEqual(self.make_import(date=datetime.date(2026, 12, 14)).duty_rate, 10)
+        e = self.make_import(date=self.change_day)
+        self.assertEqual((e.duty_rate, e.vat_rate), (20, 10))
 
-        old.refresh_from_db()
-        self.assertEqual((old.duty_rate, old.vat_rate, old.total_tax), (10, 7, 19647))
+    def test_editing_an_old_entry_keeps_the_rates_of_its_date(self):
+        e = self.make_import()
+        self.raise_rates()
+        e.note = "fixed typo"
+        e.save()
+        e.refresh_from_db()
+        self.assertEqual((e.duty_rate, e.vat_rate, e.total_tax), (10, 7, 19647))
 
-        old.note = "edited"
-        old.save()  # editing an entry keeps its own rates too
-        old.refresh_from_db()
-        self.assertEqual(old.total_tax, 19647)
+    def test_correcting_the_product_uses_that_products_rate(self):
+        hoodie = Product.objects.create(sku="HOD", name="Hoodie")
+        DutyRate.objects.create(product=hoodie, rate=30, effective_from=datetime.date(2000, 1, 1))
+        e = self.make_import()
+        e.product = hoodie
+        e.save()
+        self.assertEqual((e.duty_rate, e.duty), (30, 33300))
 
-        new = self.make_import(date=datetime.date(2026, 12, 20))
-        self.assertEqual((new.duty_rate, new.vat_rate), (20, 10))
-
-    def test_vat_rate_follows_entry_date(self):
-        VatRate.objects.create(rate=10, effective_from=datetime.date(2026, 12, 15))
-        self.assertEqual(self.make_import(date=datetime.date(2026, 12, 14)).vat_rate, 7)
-        self.assertEqual(self.make_import(date=datetime.date(2026, 12, 15)).vat_rate, 10)
+    def test_correcting_the_date_uses_the_rates_of_the_new_date(self):
+        e = self.make_import()
+        self.raise_rates()
+        e.date = datetime.date(2026, 12, 20)
+        e.save()
+        self.assertEqual((e.duty_rate, e.vat_rate), (20, 10))
 
     def test_krw_import(self):
         e = self.make_import(currency="KRW", exchange_rate="0.025")
@@ -95,7 +121,7 @@ class RateSnapshotTests(TestCase):
 
 class PageTests(TestCase):
     def setUp(self):
-        self.album = Product.objects.create(sku="ALB-001", name="Album", duty_rate=10)
+        self.album = make_album()
         self.form = {
             "date": "2026-12-01", "invoice_no": "INV-1", "product": self.album.pk, "quantity": 1,
             "currency": "THB", "exchange_rate": "1", "fob": "100000", "freight": "10000", "insurance": "1000",
@@ -146,3 +172,54 @@ class PageTests(TestCase):
     def test_all_pages_render(self):
         for url in ["/", "/summary/", "/imports/", "/imports/new/", "/sales/", "/sales/new/", "/imports/?month=2026-12"]:
             self.assertIn(self.client.get(url, follow=True).status_code, [200], url)
+
+
+class EditTests(TestCase):
+    def setUp(self):
+        self.album = make_album()
+        self.entry = ImportEntry.objects.create(
+            date=datetime.date(2026, 12, 1), invoice_no="INV-1", product=self.album,
+            fob=100_000, freight=10_000, insurance=1_000,
+        )
+        self.url = f"/imports/{self.entry.pk}/edit/"
+        self.form = {
+            "date": "2026-12-01", "invoice_no": "INV-1", "product": self.album.pk, "quantity": 1,
+            "currency": "THB", "exchange_rate": "1", "fob": "100000", "freight": "10000", "insurance": "1000",
+        }
+
+    def test_edit_needs_a_reason(self):
+        r = self.client.post(self.url, {**self.form, "fob": "200000", "save": ""})
+        self.assertFormError(r.context["form"], "reason", "This field is required.")
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.fob, 100000)
+
+    def test_edit_recalculates_and_records_history(self):
+        r = self.client.post(self.url, {**self.form, "freight": "20000", "reason": "Freight bill was 20,000", "save": ""}, follow=True)
+        self.entry.refresh_from_db()
+        self.assertEqual((self.entry.cif, self.entry.total_tax), (121000, 21417))  # duty 12,100 + VAT 133,100 x 7% = 9,317
+        change = EntryChange.objects.get()
+        self.assertEqual((change.kind, change.entry_id, change.reason), ("import", self.entry.pk, "Freight bill was 20,000"))
+        fields = {row[0]: (row[1], row[2]) for row in change.changes}
+        self.assertEqual(fields["freight"], ("10000.00", "20000"))
+        self.assertEqual(fields["cif"], ("111000.00", "121000.00"))
+        self.assertNotIn("exchange rate (THB per 1 KRW)", fields)  # "1" vs "1.000000" is not a change
+        self.assertContains(r, "Freight bill was 20,000")
+
+    def test_no_change_writes_no_history(self):
+        self.client.post(self.url, {**self.form, "reason": "just checking", "save": ""})
+        self.assertEqual(EntryChange.objects.count(), 0)
+
+    def test_preview_on_edit_saves_nothing(self):
+        r = self.client.post(self.url, {**self.form, "fob": "200000", "reason": "x", "preview": ""})
+        self.assertContains(r, "211,000.00")
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.fob, 100000)
+        self.assertEqual(EntryChange.objects.count(), 0)
+
+    def test_admin_cannot_change_entries(self):
+        from django.contrib.auth.models import User
+        self.client.force_login(User.objects.create_superuser("a", password="a"))
+        self.assertEqual(self.client.get(f"/admin/tax/importentry/{self.entry.pk}/change/").status_code, 200)  # view only
+        self.client.post(f"/admin/tax/importentry/{self.entry.pk}/change/", {"note": "sneaky"})
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.note, "")

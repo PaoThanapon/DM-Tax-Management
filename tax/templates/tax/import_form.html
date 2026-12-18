@@ -1,7 +1,8 @@
 {% extends "tax/base.html" %}
-{% block title %}New import{% endblock %}
+{% block title %}{% if original %}Edit import {{ original.invoice_no }}{% else %}New import{% endif %}{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">New import</h1>
+<h1 class="h3 mb-3">{% if original %}Edit import {{ original.invoice_no }}{% else %}New import{% endif %}</h1>
+{% if original %}<div class="alert alert-warning">Rates are looked up again for the entry's date and product. Every changed value is saved in the change history with your reason.</div>{% endif %}
 <p class="text-muted">Enter amounts in the invoice currency. Import duty % comes from the product, VAT % from the rate on the entry date; both are stored with the entry.</p>
 {% include "tax/_form.html" %}
 {% if preview %}

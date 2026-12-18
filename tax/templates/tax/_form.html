@@ -3,7 +3,7 @@
   {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
   <div class="row g-3">
     {% for field in form %}
-      <div class="{% if field.name == 'note' %}col-12{% else %}col-md-4{% endif %}">
+      <div class="{% if field.name == 'note' or field.name == 'reason' %}col-12{% else %}col-md-4{% endif %}">
         <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
         {{ field }}
         {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}

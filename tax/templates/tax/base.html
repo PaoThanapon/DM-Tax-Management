@@ -20,6 +20,7 @@
   </div>
 </nav>
 <main class="container pb-5">
+  {% for m in messages %}<div class="alert alert-{% if m.tags == 'success' %}success{% else %}info{% endif %}">{{ m }}</div>{% endfor %}
   {% block content %}{% endblock %}
 </main>
 <script>

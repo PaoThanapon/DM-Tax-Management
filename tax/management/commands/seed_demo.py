@@ -7,7 +7,7 @@ import datetime
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 
-from tax.models import ImportEntry, Product, SaleEntry
+from tax.models import DutyRate, ImportEntry, Product, SaleEntry
 
 # Simulated duty rates for the demo, editable in Settings.
 PRODUCTS = [
@@ -22,8 +22,12 @@ class Command(BaseCommand):
     help = "Load demo data and a demo admin user (admin / admin)."
 
     def handle(self, *args, **options):
-        p = {sku: Product.objects.get_or_create(sku=sku, defaults={"name": n, "duty_rate": r})[0]
-             for sku, n, r in PRODUCTS}
+        p = {}
+        for sku, name, rate in PRODUCTS:
+            p[sku] = Product.objects.get_or_create(sku=sku, defaults={"name": name})[0]
+            DutyRate.objects.get_or_create(
+                product=p[sku], effective_from=datetime.date(2000, 1, 1), defaults={"rate": rate}
+            )
 
         today = datetime.date.today()
         this_month = today.replace(day=1)

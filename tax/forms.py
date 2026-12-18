@@ -33,3 +33,18 @@ class SaleEntryForm(EntryForm):
             "currency", "exchange_rate", "amount", "invoice_file", "note",
         ]
         widgets = {"date": DATE, "note": NOTE}
+
+
+class EditMixin(forms.Form):
+    reason = forms.CharField(
+        label="Reason for this change", widget=forms.Textarea(attrs={"rows": 2, "class": "form-control"}),
+        help_text="Required. Kept in the entry's change history.",
+    )
+
+
+class ImportEditForm(ImportEntryForm, EditMixin):
+    pass
+
+
+class SaleEditForm(SaleEntryForm, EditMixin):
+    pass

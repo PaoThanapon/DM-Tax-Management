@@ -22,7 +22,6 @@ class Currency(models.TextChoices):
 class Product(models.Model):
     sku = models.CharField(max_length=50, unique=True)
     name = models.CharField(max_length=200)
-    duty_rate = rate_field(verbose_name="import duty %")
 
     class Meta:
         ordering = ["sku"]
@@ -31,8 +30,30 @@ class Product(models.Model):
         return f"{self.sku} – {self.name}"
 
 
+# Rates are histories: a change is a new row with an effective date, old rows stay.
+# The rate for an entry is always the one in force on the entry's date.
+
+class DutyRate(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="duty_rates")
+    rate = rate_field(verbose_name="import duty %")
+    effective_from = models.DateField()
+
+    class Meta:
+        ordering = ["-effective_from"]
+        constraints = [models.UniqueConstraint(fields=["product", "effective_from"], name="one_duty_rate_per_day")]
+
+    def __str__(self):
+        return f"{self.rate}% from {self.effective_from}"
+
+    @classmethod
+    def on(cls, product_id, date):
+        duty = cls.objects.filter(product_id=product_id, effective_from__lte=date).first()
+        if duty is None:
+            raise ValidationError(f"No import duty rate is set for this product on {date}.")
+        return duty.rate
+
+
 class VatRate(models.Model):
-    """VAT history. Changing VAT = add a row with a new effective date; old rows stay."""
     rate = rate_field()
     effective_from = models.DateField(unique=True)
 
@@ -51,8 +72,11 @@ class VatRate(models.Model):
 
 
 class Entry(models.Model):
-    """Fields shared by imports and sales. Rates are copied in when the entry is created,
-    so later changes to settings never alter a saved entry."""
+    """Fields shared by imports and sales.
+
+    On every save the rates in force on the entry's date are looked up and stored with the
+    entry, together with the computed amounts. A saved entry therefore never changes when
+    settings change; if the entry itself is corrected, it gets the right rates for its date."""
     date = models.DateField()
     invoice_no = models.CharField(max_length=50)
     product = models.ForeignKey(Product, on_delete=models.PROTECT)
@@ -79,19 +103,18 @@ class Entry(models.Model):
         if self.currency == Currency.KRW and self.exchange_rate is not None and self.exchange_rate >= 1:
             raise ValidationError({"exchange_rate":
                 "1 KRW is worth less than 1 THB (about 0.025). Did you enter THB→KRW (e.g. 40) instead?"})
-        if self.date and self._state.adding:
+        if self.date:
             try:
-                VatRate.on(self.date)
+                self.lookup_rates()
             except ValidationError as e:
                 raise ValidationError({"date": e.messages})
 
-    def snapshot_rates(self):
+    def lookup_rates(self):
         self.vat_rate = VatRate.on(self.date)
 
     def prepare(self):
-        """Fill rates (new entries only) and computed amounts. Used by save() and by preview."""
-        if self._state.adding:
-            self.snapshot_rates()
+        """Rates for the entry's date + computed amounts. Used by save() and by preview."""
+        self.lookup_rates()
         self.compute()
 
     def save(self, *args, **kwargs):
@@ -128,9 +151,10 @@ class ImportEntry(Entry):
     def unit_landed_cost(self):
         return money(self.landed_cost / self.quantity)
 
-    def snapshot_rates(self):
-        super().snapshot_rates()
-        self.duty_rate = self.product.duty_rate
+    def lookup_rates(self):
+        super().lookup_rates()
+        if self.product_id:
+            self.duty_rate = DutyRate.on(self.product_id, self.date)
 
     def compute(self):
         r = calculate_import_tax(
@@ -170,3 +194,33 @@ class SaleEntry(Entry):
             self.amount, self.vat_rate, self.sale_type == self.SaleType.EXPORT, self.exchange_rate
         )
         self.amount_thb, self.vat, self.total = r.amount, r.vat, r.total
+
+
+class EntryChange(models.Model):
+    """Audit trail: every edit of an entry, with the reason and old → new values."""
+    kind = models.CharField(max_length=10)  # "import" or "sale"
+    entry_id = models.PositiveIntegerField()
+    changed_at = models.DateTimeField(auto_now_add=True)
+    reason = models.TextField()
+    changes = models.JSONField()  # [[field label, old, new], ...]
+
+    class Meta:
+        ordering = ["-changed_at", "-id"]
+        indexes = [models.Index(fields=["kind", "entry_id"])]
+
+    def __str__(self):
+        return f"{self.kind} #{self.entry_id} changed {self.changed_at:%Y-%m-%d %H:%M}"
+
+    @staticmethod
+    def diff(old, new):
+        """Fields whose value differs between two versions of the same entry."""
+        skip = {"id", "created_at"}
+        rows = []
+        for f in new._meta.concrete_fields:
+            if f.name in skip:
+                continue
+            if getattr(old, f.attname) == getattr(new, f.attname):  # Decimal("1") == Decimal("1.000000")
+                continue
+            a, b = getattr(old, f.name), getattr(new, f.name)
+            rows.append([str(f.verbose_name), str(a), str(b)])
+        return rows

@@ -14,4 +14,5 @@ for kind, plural in [("import", "imports"), ("sale", "sales")]:
         path(f"{plural}/", views.entry_list, {"kind": kind}, name=f"{kind}_list"),
         path(f"{plural}/new/", views.entry_create, {"kind": kind}, name=f"{kind}_create"),
         path(f"{plural}/<int:pk>/", views.entry_detail, {"kind": kind}, name=f"{kind}_detail"),
+        path(f"{plural}/<int:pk>/edit/", views.entry_edit, {"kind": kind}, name=f"{kind}_edit"),
     ]

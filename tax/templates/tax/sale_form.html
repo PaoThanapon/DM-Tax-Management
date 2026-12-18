@@ -1,7 +1,8 @@
 {% extends "tax/base.html" %}
-{% block title %}New sale{% endblock %}
+{% block title %}{% if original %}Edit sale {{ original.invoice_no }}{% else %}New sale{% endif %}{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">New sale / export</h1>
+<h1 class="h3 mb-3">{% if original %}Edit sale {{ original.invoice_no }}{% else %}New sale / export{% endif %}</h1>
+{% if original %}<div class="alert alert-warning">Rates are looked up again for the entry's date and product. Every changed value is saved in the change history with your reason.</div>{% endif %}
 <p class="text-muted">Domestic sales charge VAT at the rate on the entry date. Exports to South Korea are zero-rated (VAT 0%).</p>
 {% include "tax/_form.html" %}
 {% if preview %}

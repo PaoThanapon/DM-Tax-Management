@@ -1,0 +1,13 @@
+<h2 class="h6 mt-4">Change history</h2>
+{% for h in history %}
+  <div class="card card-body mb-2 py-2">
+    <div class="small text-muted">{{ h.changed_at }}</div>
+    <div><strong>Reason:</strong> {{ h.reason }}</div>
+    <table class="table table-sm mb-0 mt-1">
+      <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+      <tbody>{% for field, old, new in h.changes %}<tr><td>{{ field|capfirst }}</td><td class="text-danger">{{ old }}</td><td class="text-success">{{ new }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+{% empty %}
+  <p class="small text-muted">Never edited.</p>
+{% endfor %}
