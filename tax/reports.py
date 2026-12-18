@@ -1,5 +1,6 @@
-"""Monthly tax summary, shared by the summary page and the CSV download."""
+"""Monthly and yearly tax summaries, shared by the summary pages and the CSV downloads."""
 import csv
+import datetime
 
 from django.db.models import Sum
 
@@ -75,3 +76,47 @@ def write_monthly_csv(out, year, month):
             e.date, e.invoice_no, e.get_sale_type_display(), e.customer, e.product.name, e.quantity,
             e.currency, e.exchange_rate, e.amount_thb, e.effective_vat_rate, e.vat, e.total,
         ])
+
+
+YEAR_COLUMNS = [  # (key, CSV header)
+    ("imports", "Imports (count)"),
+    ("duty", "Import duty"),
+    ("input_vat", "Import VAT (input VAT)"),
+    ("domestic", "Domestic sales (before VAT)"),
+    ("output_vat", "Output VAT"),
+    ("net_vat", "Net VAT (output - input)"),
+    ("net_vat_cumulative", "Net VAT cumulative"),
+    ("export", "Export sales (VAT 0%)"),
+]
+
+
+def yearly_summary(year):
+    """One row per month (Jan-Dec) plus a total row. Net VAT cumulative shows how much
+    VAT credit has built up (negative) or is owed (positive) over the year so far."""
+    rows, running = [], money(0)
+    for month in range(1, 13):
+        s = monthly_summary(year, month)  # ponytail: 12 x a few queries; fine for one company's volume
+        running += s["net_vat"]
+        rows.append({
+            "month": datetime.date(year, month, 1),
+            "imports": s["imp"]["count"],
+            "duty": s["imp"]["duty"],
+            "input_vat": s["imp"]["vat"],
+            "domestic": s["dom"]["amount_thb"],
+            "output_vat": s["dom"]["vat"],
+            "net_vat": s["net_vat"],
+            "net_vat_cumulative": running,
+            "export": s["exp"]["amount_thb"],
+        })
+    total = {k: sum(r[k] for r in rows) for k, _ in YEAR_COLUMNS if k != "net_vat_cumulative"}
+    total["net_vat_cumulative"] = running
+    return {"rows": rows, "total": total}
+
+
+def write_yearly_csv(out, year):
+    s = yearly_summary(year)
+    w = csv.writer(out)
+    w.writerow([f"Yearly tax report {year}", *(h for _, h in YEAR_COLUMNS)])
+    for r in s["rows"]:
+        w.writerow([r["month"].strftime("%Y-%m"), *(r[k] for k, _ in YEAR_COLUMNS)])
+    w.writerow(["Total", *(s["total"][k] for k, _ in YEAR_COLUMNS)])

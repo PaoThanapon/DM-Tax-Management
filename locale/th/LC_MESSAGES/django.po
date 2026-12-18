@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 20:12+0700\n"
+"POT-Creation-Date: 2026-12-18 20:18+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -302,6 +302,15 @@ msgstr "ทุกยอดเป็นเงินบาท"
 msgid "Show all"
 msgstr "แสดงทั้งหมด"
 
+msgid "Period"
+msgstr "ช่วงเวลา"
+
+msgid "Monthly"
+msgstr "รายเดือน"
+
+msgid "Yearly"
+msgstr "รายปี"
+
 msgid "Sale amount (before VAT)"
 msgstr "ยอดขาย (ก่อน VAT)"
 
@@ -523,6 +532,31 @@ msgstr "ไม่มี"
 
 msgid "Sales this month"
 msgstr "รายการขายเดือนนี้"
+
+msgid "Yearly tax summary"
+msgstr "สรุปภาษีรายปี"
+
+msgid "Year"
+msgstr "ปี"
+
+msgid "Overview for the owner: tax paid, VAT position and exports month by month. Click a month to see its entries."
+msgstr "ภาพรวมสำหรับผู้บริหาร: ภาษีที่จ่าย สถานะ VAT และยอดส่งออกรายเดือน คลิกชื่อเดือนเพื่อดูรายการของเดือนนั้น"
+
+msgid "Month"
+msgstr "เดือน"
+
+msgid "Net VAT"
+msgstr "VAT สุทธิ"
+
+msgid "Net VAT cumulative"
+msgstr "VAT สุทธิสะสม"
+
+#, python-format
+msgid "Total %(year)s"
+msgstr "รวมปี %(year)s"
+
+msgid "All amounts in THB. Net VAT: negative (green) = VAT credit to reclaim or carry forward; positive (red) = VAT to pay."
+msgstr "ทุกยอดเป็นเงินบาท · VAT สุทธิ: ติดลบ (เขียว) = ขอคืนหรือยกไปหักได้ · บวก (แดง) = ต้องชำระ"
 
 msgid "Nothing changed."
 msgstr "ไม่มีอะไรเปลี่ยน"

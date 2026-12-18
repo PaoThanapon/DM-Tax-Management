@@ -2,7 +2,10 @@
 {% block title %}{% translate "Monthly tax summary" %} {{ month }}{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-  <h1 class="h3 m-0">{% translate "Monthly tax summary" %}</h1>
+  <div class="d-flex align-items-center gap-3">
+    <h1 class="h3 m-0">{% translate "Monthly tax summary" %}</h1>
+    {% include "tax/_period_switch.html" with period="month" year=month|slice:":4" %}
+  </div>
   <form class="d-flex gap-2" method="get">
     <input type="month" name="month" value="{{ month }}" class="form-control" onchange="this.form.submit()">
     <a href="{% url 'summary_csv' %}?month={{ month }}" class="btn btn-success text-nowrap">{% translate "Download CSV" %}</a>

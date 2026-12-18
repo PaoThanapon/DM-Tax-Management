@@ -7,6 +7,8 @@ urlpatterns = [
     path("", RedirectView.as_view(pattern_name="summary"), name="home"),
     path("summary/", views.summary, name="summary"),
     path("summary/csv/", views.summary_csv, name="summary_csv"),
+    path("summary/year/", views.summary_year, name="summary_year"),
+    path("summary/year/csv/", views.summary_year_csv, name="summary_year_csv"),
 ]
 
 for kind, plural in [("import", "imports"), ("sale", "sales")]:

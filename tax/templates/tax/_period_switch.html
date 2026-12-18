@@ -1,0 +1,4 @@
+{% load i18n %}<div class="btn-group btn-group-sm" role="group" aria-label="{% translate 'Period' %}">
+  <a href="{% url 'summary' %}" class="btn {% if period == 'month' %}btn-dark{% else %}btn-outline-dark{% endif %}">{% translate "Monthly" %}</a>
+  <a href="{% url 'summary_year' %}{% if year %}?year={{ year }}{% endif %}" class="btn {% if period == 'year' %}btn-dark{% else %}btn-outline-dark{% endif %}">{% translate "Yearly" %}</a>
+</div>

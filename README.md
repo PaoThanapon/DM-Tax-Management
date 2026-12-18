@@ -23,6 +23,7 @@ Open http://127.0.0.1:8000
 | Page | URL |
 |---|---|
 | Monthly summary + CSV | `/summary/` |
+| Yearly summary (12 months + total) + CSV | `/summary/year/` |
 | Imports (list / new) | `/imports/` |
 | Sales & exports (list / new) | `/sales/` |
 | Settings: products, duty %, VAT % | `/admin/` |

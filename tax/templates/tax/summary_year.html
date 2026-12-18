@@ -1,0 +1,63 @@
+{% extends "tax/base.html" %}{% load i18n %}
+{% block title %}{% translate "Yearly tax summary" %} {{ year }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div class="d-flex align-items-center gap-3">
+    <h1 class="h3 m-0">{% translate "Yearly tax summary" %}</h1>
+    {% include "tax/_period_switch.html" with period="year" %}
+  </div>
+  <form class="d-flex gap-2" method="get">
+    <input type="number" name="year" value="{{ year }}" min="2000" max="2100" class="form-control" style="max-width:110px" onchange="this.form.submit()" aria-label="{% translate 'Year' %}">
+    <a href="{% url 'summary_year_csv' %}?year={{ year }}" class="btn btn-success text-nowrap">{% translate "Download CSV" %}</a>
+  </form>
+</div>
+
+<p class="text-muted">{% translate "Overview for the owner: tax paid, VAT position and exports month by month. Click a month to see its entries." %}</p>
+
+<div class="table-responsive">
+<table class="table table-sm table-hover bg-white align-middle">
+  <thead class="table-light">
+    <tr>
+      <th>{% translate "Month" %}</th>
+      <th class="num">{% translate "Imports" %}</th>
+      <th class="num">{% translate "Import duty" %}</th>
+      <th class="num">{% translate "Import VAT (input VAT)" %}</th>
+      <th class="num">{% translate "Domestic sales (before VAT)" %}</th>
+      <th class="num">{% translate "Output VAT" %}</th>
+      <th class="num">{% translate "Net VAT" %}</th>
+      <th class="num">{% translate "Net VAT cumulative" %}</th>
+      <th class="num">{% translate "Export sales (VAT 0%)" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td><a href="{% url 'summary' %}?month={{ r.month|date:'Y-m' }}">{{ r.month|date:"F" }}</a></td>
+      <td class="num">{{ r.imports }}</td>
+      <td class="num">{{ r.duty|floatformat:"2g" }}</td>
+      <td class="num">{{ r.input_vat|floatformat:"2g" }}</td>
+      <td class="num">{{ r.domestic|floatformat:"2g" }}</td>
+      <td class="num">{{ r.output_vat|floatformat:"2g" }}</td>
+      <td class="num {% if r.net_vat < 0 %}text-success{% elif r.net_vat > 0 %}text-danger{% endif %}">{{ r.net_vat|floatformat:"2g" }}</td>
+      <td class="num {% if r.net_vat_cumulative < 0 %}text-success{% elif r.net_vat_cumulative > 0 %}text-danger{% endif %}">{{ r.net_vat_cumulative|floatformat:"2g" }}</td>
+      <td class="num">{{ r.export|floatformat:"2g" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot class="table-warning fw-bold">
+    <tr>
+      <td>{% blocktranslate %}Total {{ year }}{% endblocktranslate %}</td>
+      <td class="num">{{ total.imports }}</td>
+      <td class="num">{{ total.duty|floatformat:"2g" }}</td>
+      <td class="num">{{ total.input_vat|floatformat:"2g" }}</td>
+      <td class="num">{{ total.domestic|floatformat:"2g" }}</td>
+      <td class="num">{{ total.output_vat|floatformat:"2g" }}</td>
+      <td class="num">{{ total.net_vat|floatformat:"2g" }}</td>
+      <td class="num">{{ total.net_vat_cumulative|floatformat:"2g" }}</td>
+      <td class="num">{{ total.export|floatformat:"2g" }}</td>
+    </tr>
+  </tfoot>
+</table>
+</div>
+<p class="small text-muted">{% translate "All amounts in THB. Net VAT: negative (green) = VAT credit to reclaim or carry forward; positive (red) = VAT to pay." %}</p>
+{% endblock %}

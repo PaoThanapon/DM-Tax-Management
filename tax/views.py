@@ -9,7 +9,7 @@ from django.utils.translation import gettext as _
 
 from .forms import ImportEditForm, ImportEntryForm, SaleEditForm, SaleEntryForm
 from .models import EntryChange, ImportEntry, SaleEntry
-from .reports import monthly_summary, write_monthly_csv
+from .reports import monthly_summary, write_monthly_csv, write_yearly_csv, yearly_summary
 
 KINDS = {
     "import": (ImportEntry, ImportEntryForm, ImportEditForm),
@@ -25,6 +25,17 @@ def parse_month(value):
     except ValueError:
         today = datetime.date.today()
         return today.year, today.month
+
+
+def parse_year(value):
+    """'2026' -> 2026; anything else -> current year."""
+    try:
+        year = int(value)
+        if 2000 <= year <= 2100:
+            return year
+    except (TypeError, ValueError):
+        pass
+    return datetime.date.today().year
 
 
 def entry_list(request, kind):
@@ -99,4 +110,18 @@ def summary_csv(request):
     response["Content-Disposition"] = f'attachment; filename="tax-report-{year}-{month:02d}.csv"'
     response.write("\ufeff")  # BOM so Excel opens UTF-8 (Thai text) correctly
     write_monthly_csv(response, year, month)
+    return response
+
+
+def summary_year(request):
+    year = parse_year(request.GET.get("year"))
+    return render(request, "tax/summary_year.html", {"year": year, **yearly_summary(year)})
+
+
+def summary_year_csv(request):
+    year = parse_year(request.GET.get("year"))
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="tax-report-{year}.csv"'
+    response.write("\ufeff")
+    write_yearly_csv(response, year)
     return response

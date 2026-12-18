@@ -251,3 +251,41 @@ class LanguageTests(TestCase):
             "currency": "KRW", "exchange_rate": "40", "fob": "1", "freight": "0", "insurance": "0", "save": "",
         })
         self.assertContains(r, "อัตราแลกเปลี่ยน")
+
+
+@override_settings(LANGUAGE_CODE="en")
+class YearlySummaryTests(TestCase):
+    def setUp(self):
+        album = make_album()
+        imp = dict(product=album, fob=100_000, freight=10_000, insurance=1_000)
+        ImportEntry.objects.create(date=datetime.date(2026, 1, 10), invoice_no="I1", **imp)   # VAT 8,547
+        ImportEntry.objects.create(date=datetime.date(2026, 3, 10), invoice_no="I3", **imp)   # VAT 8,547
+        SaleEntry.objects.create(date=datetime.date(2026, 3, 20), invoice_no="S3", product=album, amount=200_000)  # VAT 14,000
+        SaleEntry.objects.create(date=datetime.date(2026, 3, 21), invoice_no="E3", product=album, amount=50_000, sale_type="EXPORT")
+        ImportEntry.objects.create(date=datetime.date(2025, 12, 10), invoice_no="OLD", **imp)  # other year
+
+    def test_rows_totals_and_cumulative(self):
+        r = self.client.get("/summary/year/?year=2026")
+        rows, total = r.context["rows"], r.context["total"]
+        self.assertEqual(len(rows), 12)
+        jan, feb, mar = rows[0], rows[1], rows[2]
+        self.assertEqual((jan["imports"], jan["duty"], jan["net_vat"]), (1, 11100, -8547))
+        self.assertEqual((feb["net_vat"], feb["net_vat_cumulative"]), (0, -8547))
+        self.assertEqual((mar["output_vat"], mar["net_vat"], mar["export"]), (14000, 14000 - 8547, 50000))
+        self.assertEqual(mar["net_vat_cumulative"], 14000 - 2 * 8547)
+        self.assertEqual((total["imports"], total["duty"], total["input_vat"]), (2, 22200, 17094))
+        self.assertEqual(total["net_vat"], total["net_vat_cumulative"])
+        self.assertContains(r, 'href="/summary/?month=2026-03"')
+
+    def test_yearly_csv(self):
+        text = self.client.get("/summary/year/csv/?year=2026").content.decode("utf-8-sig")
+        self.assertIn("2026-03,1,11100.00,8547.00,200000.00,14000.00,5453.00,-3094.00,50000.00", text)
+        self.assertIn("Total,2,22200.00,17094.00,200000.00,14000.00,-3094.00,-3094.00,50000.00", text)
+
+    def test_bad_year_falls_back_to_current(self):
+        r = self.client.get("/summary/year/?year=abc")
+        self.assertEqual(r.context["year"], datetime.date.today().year)
+
+    def test_period_switch_links(self):
+        self.assertContains(self.client.get("/summary/?month=2026-03"), 'href="/summary/year/?year=2026"')
+        self.assertContains(self.client.get("/summary/year/?year=2026"), 'href="/summary/"')
