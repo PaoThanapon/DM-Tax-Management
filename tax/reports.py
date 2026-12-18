@@ -95,7 +95,7 @@ def yearly_summary(year):
     VAT credit has built up (negative) or is owed (positive) over the year so far."""
     rows, running = [], money(0)
     for month in range(1, 13):
-        s = monthly_summary(year, month)  # ponytail: 12 x a few queries; fine for one company's volume
+        s = monthly_summary(year, month)  # 12 x a few queries: fine for one company's volume; one GROUP BY month query if it grows
         running += s["net_vat"]
         rows.append({
             "month": datetime.date(year, month, 1),
