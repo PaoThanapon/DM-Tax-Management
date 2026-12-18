@@ -1,4 +1,5 @@
 from django import forms
+from django.utils.translation import gettext_lazy as _
 
 from .models import ImportEntry, SaleEntry
 
@@ -37,8 +38,8 @@ class SaleEntryForm(EntryForm):
 
 class EditMixin(forms.Form):
     reason = forms.CharField(
-        label="Reason for this change", widget=forms.Textarea(attrs={"rows": 2, "class": "form-control"}),
-        help_text="Required. Kept in the entry's change history.",
+        label=_("Reason for this change"), widget=forms.Textarea(attrs={"rows": 2, "class": "form-control"}),
+        help_text=_("Required. Kept in the entry's change history."),
     )
 
 

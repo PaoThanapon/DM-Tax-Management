@@ -1,5 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
+{% load i18n %}{% get_current_language as LANG %}<!DOCTYPE html>
+<html lang="{{ LANG }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,11 +12,17 @@
   <div class="container">
     <a class="navbar-brand" href="{% url 'summary' %}">K-POP Tax</a>
     <ul class="navbar-nav me-auto">
-      <li class="nav-item"><a class="nav-link" href="{% url 'summary' %}">Monthly summary</a></li>
-      <li class="nav-item"><a class="nav-link" href="{% url 'import_list' %}">Imports</a></li>
-      <li class="nav-item"><a class="nav-link" href="{% url 'sale_list' %}">Sales &amp; exports</a></li>
+      <li class="nav-item"><a class="nav-link" href="{% url 'summary' %}">{% translate "Monthly summary" %}</a></li>
+      <li class="nav-item"><a class="nav-link" href="{% url 'import_list' %}">{% translate "Imports" %}</a></li>
+      <li class="nav-item"><a class="nav-link" href="{% url 'sale_list' %}">{% translate "Sales & exports" %}</a></li>
     </ul>
-    <a class="btn btn-outline-light btn-sm" href="{% url 'admin:index' %}">Settings (products &amp; rates)</a>
+    <form action="{% url 'set_language' %}" method="post" class="btn-group btn-group-sm me-2" role="group" aria-label="{% translate 'Language' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button name="language" value="th" class="btn {% if LANG == 'th' %}btn-light{% else %}btn-outline-light{% endif %}">TH</button>
+      <button name="language" value="en" class="btn {% if LANG == 'en' %}btn-light{% else %}btn-outline-light{% endif %}">EN</button>
+    </form>
+    <a class="btn btn-outline-light btn-sm" href="{% url 'admin:index' %}">{% translate "Settings (products & rates)" %}</a>
   </div>
 </nav>
 <main class="container pb-5">

@@ -1,14 +1,15 @@
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 
 from .models import DutyRate, EntryChange, ImportEntry, Product, SaleEntry, VatRate
 
-admin.site.site_header = "K-POP Tax Management – Settings"
+admin.site.site_header = _("K-POP Tax Management – Settings")
 
 
 class DutyRateInline(admin.TabularInline):
     model = DutyRate
     extra = 1
-    verbose_name_plural = "Import duty history (to change the rate, add a row with the date it takes effect)"
+    verbose_name_plural = _("Import duty history (to change the rate, add a row with the date it takes effect)")
 
 
 @admin.register(Product)
@@ -17,7 +18,7 @@ class ProductAdmin(admin.ModelAdmin):
     search_fields = ["sku", "name"]
     inlines = [DutyRateInline]
 
-    @admin.display(description="current import duty %")
+    @admin.display(description=_("current import duty %"))
     def current_duty_rate(self, obj):
         latest = obj.duty_rates.first()
         return latest.rate if latest else "-"

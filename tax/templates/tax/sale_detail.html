@@ -1,13 +1,13 @@
-{% extends "tax/base.html" %}
-{% block title %}Sale {{ e.invoice_no }}{% endblock %}
+{% extends "tax/base.html" %}{% load i18n %}
+{% block title %}{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}{% endblock %}
 {% block content %}
-<h1 class="h3">Sale {{ e.invoice_no }}</h1>
-<p class="text-muted">{{ e.date }} · {{ e.product }} · qty {{ e.quantity }}{% if e.customer %} · customer {{ e.customer }}{% endif %}</p>
+<h1 class="h3">{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}</h1>
+<p class="text-muted">{{ e.date }} · {{ e.product }} · {% translate "qty" %} {{ e.quantity }}{% if e.customer %} · {% translate "customer" %} {{ e.customer }}{% endif %}</p>
 {% include "tax/_sale_breakdown.html" %}
-<p class="small text-muted">VAT rate in force on {{ e.date }} (stored with this entry): {{ e.vat_rate }}%{% if e.sale_type == "EXPORT" %}; exports are charged 0%{% endif %}. Recorded {{ e.created_at }}.</p>
-<p>Invoice: {% if e.invoice_file %}<a href="{{ e.invoice_file.url }}">{{ e.invoice_file.name }}</a>{% else %}<span class="text-muted">none</span>{% endif %}</p>
-{% if e.note %}<p>Note: {{ e.note|linebreaksbr }}</p>{% endif %}
+<p class="small text-muted">{% blocktranslate with date=e.date vat=e.vat_rate %}VAT rate in force on {{ date }} (stored with this entry): {{ vat }}%.{% endblocktranslate %}{% if e.sale_type == "EXPORT" %} {% translate "Exports are charged 0%." %}{% endif %} {% blocktranslate with created=e.created_at %}Recorded {{ created }}.{% endblocktranslate %}</p>
+<p>{% translate "Invoice:" %} {% if e.invoice_file %}<a href="{{ e.invoice_file.url }}">{{ e.invoice_file.name }}</a>{% else %}<span class="text-muted">{% translate "none" %}</span>{% endif %}</p>
+{% if e.note %}<p>{% translate "Note:" %} {{ e.note|linebreaksbr }}</p>{% endif %}
 {% include "tax/_history.html" %}
-<a href="{% url 'sale_edit' e.pk %}" class="btn btn-primary btn-sm">Edit</a>
-<a href="{% url 'sale_list' %}" class="btn btn-outline-secondary btn-sm">Back to sales</a>
+<a href="{% url 'sale_edit' e.pk %}" class="btn btn-primary btn-sm">{% translate "Edit" %}</a>
+<a href="{% url 'sale_list' %}" class="btn btn-outline-secondary btn-sm">{% translate "Back to sales" %}</a>
 {% endblock %}

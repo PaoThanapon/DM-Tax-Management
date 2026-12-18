@@ -1,52 +1,52 @@
-{% extends "tax/base.html" %}
-{% block title %}Monthly summary {{ month }}{% endblock %}
+{% extends "tax/base.html" %}{% load i18n %}
+{% block title %}{% translate "Monthly tax summary" %} {{ month }}{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-  <h1 class="h3 m-0">Monthly tax summary</h1>
+  <h1 class="h3 m-0">{% translate "Monthly tax summary" %}</h1>
   <form class="d-flex gap-2" method="get">
     <input type="month" name="month" value="{{ month }}" class="form-control">
-    <button class="btn btn-outline-secondary">Show</button>
-    <a href="{% url 'summary_csv' %}?month={{ month }}" class="btn btn-success text-nowrap">Download CSV</a>
+    <button class="btn btn-outline-secondary">{% translate "Show" %}</button>
+    <a href="{% url 'summary_csv' %}?month={{ month }}" class="btn btn-success text-nowrap">{% translate "Download CSV" %}</a>
   </form>
 </div>
 
 <div class="row g-3 mb-4">
   <div class="col-md-4"><div class="card card-body">
-    <div class="text-muted small">Import tax paid ({{ imp.count }} imports)</div>
+    <div class="text-muted small">{% blocktranslate with n=imp.count %}Import tax paid ({{ n }} imports){% endblocktranslate %}</div>
     <div class="fs-4">{{ imp.total_tax|floatformat:"2g" }}</div>
-    <div class="small">Duty {{ imp.duty|floatformat:"2g" }} · VAT {{ imp.vat|floatformat:"2g" }}</div>
+    <div class="small">{% translate "Duty" %} {{ imp.duty|floatformat:"2g" }} · VAT {{ imp.vat|floatformat:"2g" }}</div>
   </div></div>
   <div class="col-md-4"><div class="card card-body">
-    <div class="text-muted small">Sales ({{ dom.count }} domestic · {{ exp.count }} export)</div>
+    <div class="text-muted small">{% blocktranslate with d=dom.count x=exp.count %}Sales ({{ d }} domestic · {{ x }} export){% endblocktranslate %}</div>
     <div class="fs-4">{{ sales_total|floatformat:"2g" }}</div>
-    <div class="small">Output VAT {{ dom.vat|floatformat:"2g" }} · Export (0%) {{ exp.amount_thb|floatformat:"2g" }}</div>
+    <div class="small">{% translate "Output VAT" %} {{ dom.vat|floatformat:"2g" }} · {% translate "Export (0%)" %} {{ exp.amount_thb|floatformat:"2g" }}</div>
   </div></div>
   <div class="col-md-4"><div class="card card-body {% if net_vat < 0 %}border-success{% else %}border-warning{% endif %}">
-    <div class="text-muted small">Net VAT (output − input)</div>
+    <div class="text-muted small">{% translate "Net VAT (output − input)" %}</div>
     <div class="fs-4">{{ net_vat|floatformat:"2g" }}</div>
-    <div class="small">{% if net_vat < 0 %}Refundable / carried forward{% else %}Payable to the Revenue Department{% endif %}</div>
+    <div class="small">{% if net_vat < 0 %}{% translate "Refundable / carried forward" %}{% else %}{% translate "Payable to the Revenue Department" %}{% endif %}</div>
   </div></div>
 </div>
 
 <table class="table table-bordered bg-white" style="max-width:640px">
   <tbody>
-    <tr class="table-light"><th colspan="2">Imports</th></tr>
-    <tr><td>Customs value (CIF)</td><td class="num">{{ imp.cif|floatformat:"2g" }}</td></tr>
-    <tr><td>Import duty</td><td class="num">{{ imp.duty|floatformat:"2g" }}</td></tr>
-    <tr><td>Import VAT (input VAT)</td><td class="num">{{ imp.vat|floatformat:"2g" }}</td></tr>
-    <tr><td>Landed cost (CIF + duty)</td><td class="num">{{ imp.landed_cost|floatformat:"2g" }}</td></tr>
-    <tr><td>Total paid at import (CIF + duty + VAT)</td><td class="num">{{ imp.total_paid|floatformat:"2g" }}</td></tr>
-    <tr class="table-light"><th colspan="2">Sales</th></tr>
-    <tr><td>Domestic sales (before VAT)</td><td class="num">{{ dom.amount_thb|floatformat:"2g" }}</td></tr>
-    <tr><td>Output VAT</td><td class="num">{{ dom.vat|floatformat:"2g" }}</td></tr>
-    <tr><td>Export sales (VAT 0%)</td><td class="num">{{ exp.amount_thb|floatformat:"2g" }}</td></tr>
-    <tr class="table-warning"><th>Net VAT payable</th><th class="num">{{ net_vat|floatformat:"2g" }}</th></tr>
+    <tr class="table-light"><th colspan="2">{% translate "Imports" %}</th></tr>
+    <tr><td>{% translate "Customs value (CIF)" %}</td><td class="num">{{ imp.cif|floatformat:"2g" }}</td></tr>
+    <tr><td>{% translate "Import duty" %}</td><td class="num">{{ imp.duty|floatformat:"2g" }}</td></tr>
+    <tr><td>{% translate "Import VAT (input VAT)" %}</td><td class="num">{{ imp.vat|floatformat:"2g" }}</td></tr>
+    <tr><td>{% translate "Landed cost (CIF + duty)" %}</td><td class="num">{{ imp.landed_cost|floatformat:"2g" }}</td></tr>
+    <tr><td>{% translate "Total paid at import (CIF + duty + VAT)" %}</td><td class="num">{{ imp.total_paid|floatformat:"2g" }}</td></tr>
+    <tr class="table-light"><th colspan="2">{% translate "Sales" %}</th></tr>
+    <tr><td>{% translate "Domestic sales (before VAT)" %}</td><td class="num">{{ dom.amount_thb|floatformat:"2g" }}</td></tr>
+    <tr><td>{% translate "Output VAT" %}</td><td class="num">{{ dom.vat|floatformat:"2g" }}</td></tr>
+    <tr><td>{% translate "Export sales (VAT 0%)" %}</td><td class="num">{{ exp.amount_thb|floatformat:"2g" }}</td></tr>
+    <tr class="table-warning"><th>{% translate "Net VAT payable" %}</th><th class="num">{{ net_vat|floatformat:"2g" }}</th></tr>
   </tbody>
 </table>
-<p class="small text-muted">All amounts in THB. The CSV also lists every entry of the month with the rates it was recorded at.</p>
+<p class="small text-muted">{% translate "All amounts in THB. The CSV also lists every entry of the month with the rates it was recorded at." %}</p>
 
-<h2 class="h5 mt-4">Imports this month</h2>
-<ul>{% for e in imports %}<li><a href="{% url 'import_detail' e.pk %}">{{ e.date }} · {{ e.invoice_no }}</a> — {{ e.product.name }} — tax {{ e.total_tax|floatformat:"2g" }}</li>{% empty %}<li class="text-muted">None</li>{% endfor %}</ul>
-<h2 class="h5">Sales this month</h2>
-<ul>{% for e in sales %}<li><a href="{% url 'sale_detail' e.pk %}">{{ e.date }} · {{ e.invoice_no }}</a> — {{ e.get_sale_type_display }} — {{ e.amount_thb|floatformat:"2g" }} + VAT {{ e.vat|floatformat:"2g" }}</li>{% empty %}<li class="text-muted">None</li>{% endfor %}</ul>
+<h2 class="h5 mt-4">{% translate "Imports this month" %}</h2>
+<ul>{% for e in imports %}<li><a href="{% url 'import_detail' e.pk %}">{{ e.date }} · {{ e.invoice_no }}</a> — {{ e.product.name }} — {% translate "tax" %} {{ e.total_tax|floatformat:"2g" }}</li>{% empty %}<li class="text-muted">{% translate "None" %}</li>{% endfor %}</ul>
+<h2 class="h5">{% translate "Sales this month" %}</h2>
+<ul>{% for e in sales %}<li><a href="{% url 'sale_detail' e.pk %}">{{ e.date }} · {{ e.invoice_no }}</a> — {{ e.get_sale_type_display }} — {{ e.amount_thb|floatformat:"2g" }} + VAT {{ e.vat|floatformat:"2g" }}</li>{% empty %}<li class="text-muted">{% translate "None" %}</li>{% endfor %}</ul>
 {% endblock %}

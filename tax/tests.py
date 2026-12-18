@@ -1,7 +1,7 @@
 import datetime
 from decimal import Decimal as D
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from .calc import calculate_import_tax, calculate_sale_tax
 from .models import DutyRate, EntryChange, ImportEntry, Product, SaleEntry, VatRate
@@ -119,6 +119,7 @@ class RateByDateTests(TestCase):
         self.assertEqual((s.vat_rate, s.effective_vat_rate, s.vat, s.total), (7, 0, 0, 1000))
 
 
+@override_settings(LANGUAGE_CODE="en")
 class PageTests(TestCase):
     def setUp(self):
         self.album = make_album()
@@ -174,6 +175,7 @@ class PageTests(TestCase):
             self.assertIn(self.client.get(url, follow=True).status_code, [200], url)
 
 
+@override_settings(LANGUAGE_CODE="en")
 class EditTests(TestCase):
     def setUp(self):
         self.album = make_album()
@@ -202,7 +204,7 @@ class EditTests(TestCase):
         fields = {row[0]: (row[1], row[2]) for row in change.changes}
         self.assertEqual(fields["freight"], ("10000.00", "20000"))
         self.assertEqual(fields["cif"], ("111000.00", "121000.00"))
-        self.assertNotIn("exchange rate (THB per 1 KRW)", fields)  # "1" vs "1.000000" is not a change
+        self.assertNotIn("exchange_rate", fields)  # "1" vs "1.000000" is not a change
         self.assertContains(r, "Freight bill was 20,000")
 
     def test_no_change_writes_no_history(self):
@@ -223,3 +225,29 @@ class EditTests(TestCase):
         self.client.post(f"/admin/tax/importentry/{self.entry.pk}/change/", {"note": "sneaky"})
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.note, "")
+
+
+class LanguageTests(TestCase):
+    def setUp(self):
+        self.album = make_album()
+        ImportEntry.objects.create(date=datetime.date(2026, 12, 1), invoice_no="INV-1", product=self.album,
+                                   fob=100_000, freight=10_000, insurance=1_000)
+
+    def test_thai_by_default(self):
+        r = self.client.get("/summary/?month=2026-12")
+        self.assertContains(r, "สรุปภาษีรายเดือน")
+        self.assertContains(r, "19,647.00")
+
+    def test_switch_to_english_and_back(self):
+        r = self.client.post("/i18n/setlang/", {"language": "en", "next": "/summary/?month=2026-12"}, follow=True)
+        self.assertContains(r, "Monthly tax summary")
+        self.assertContains(r, "19,647.00")
+        r = self.client.post("/i18n/setlang/", {"language": "th", "next": "/summary/"}, follow=True)
+        self.assertContains(r, "สรุปภาษีรายเดือน")
+
+    def test_validation_messages_are_translated(self):
+        r = self.client.post("/imports/new/", {
+            "date": "2026-12-01", "invoice_no": "X", "product": self.album.pk, "quantity": 1,
+            "currency": "KRW", "exchange_rate": "40", "fob": "1", "freight": "0", "insurance": "0", "save": "",
+        })
+        self.assertContains(r, "อัตราแลกเปลี่ยน")

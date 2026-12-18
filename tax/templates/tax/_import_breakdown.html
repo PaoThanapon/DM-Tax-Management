@@ -1,21 +1,23 @@
-<table class="table table-bordered bg-white" style="max-width:640px">
+{% load i18n %}<table class="table table-bordered bg-white" style="max-width:640px">
   <tbody>
     {% if e.currency != "THB" %}
-    <tr class="table-light"><td colspan="2">Converted from {{ e.currency }} at {{ e.exchange_rate }} THB per 1 {{ e.currency }}</td></tr>
+    <tr class="table-light"><td colspan="2">{% blocktranslate with cur=e.currency rate=e.exchange_rate %}Converted from {{ cur }} at {{ rate }} THB per 1 {{ cur }}{% endblocktranslate %}</td></tr>
     {% endif %}
-    <tr><td>Goods price (FOB)</td><td class="num">{{ e.fob_thb|floatformat:"2g" }}</td></tr>
-    <tr><td>Freight</td><td class="num">{{ e.freight_thb|floatformat:"2g" }}</td></tr>
-    <tr><td>Insurance</td><td class="num">{{ e.insurance_thb|floatformat:"2g" }}</td></tr>
-    <tr class="table-light"><th>Customs value (CIF) = FOB + freight + insurance</th><th class="num">{{ e.cif|floatformat:"2g" }}</th></tr>
-    <tr><td>Import duty {{ e.duty_rate|floatformat:"-2" }}% = CIF × {{ e.duty_rate|floatformat:"-2" }}%</td><td class="num">{{ e.duty|floatformat:"2g" }}</td></tr>
-    <tr><td>Import VAT {{ e.vat_rate|floatformat:"-2" }}% = (CIF + duty) × {{ e.vat_rate|floatformat:"-2" }}%</td><td class="num">{{ e.vat|floatformat:"2g" }}</td></tr>
-    <tr class="table-warning"><th>Total import tax</th><th class="num">{{ e.total_tax|floatformat:"2g" }}</th></tr>
-    <tr class="table-light"><th colspan="2">What it means for the business</th></tr>
-    <tr><td>Total paid at import (CIF + duty + VAT)<div class="small text-muted">Cash needed to get the goods out of customs</div></td><td class="num">{{ e.total_paid|floatformat:"2g" }}</td></tr>
-    <tr class="table-success"><th>Landed cost (CIF + duty)<div class="small fw-normal text-muted">Real cost of the goods: import VAT is reclaimed as input VAT</div></th><th class="num">{{ e.landed_cost|floatformat:"2g" }}</th></tr>
+    <tr><td>{% translate "Goods price (FOB)" %}</td><td class="num">{{ e.fob_thb|floatformat:"2g" }}</td></tr>
+    <tr><td>{% translate "Freight" %}</td><td class="num">{{ e.freight_thb|floatformat:"2g" }}</td></tr>
+    <tr><td>{% translate "Insurance" %}</td><td class="num">{{ e.insurance_thb|floatformat:"2g" }}</td></tr>
+    <tr class="table-light"><th>{% translate "Customs value (CIF) = FOB + freight + insurance" %}</th><th class="num">{{ e.cif|floatformat:"2g" }}</th></tr>
+    {% with d=e.duty_rate|floatformat:"-2" v=e.vat_rate|floatformat:"-2" %}
+    <tr><td>{% blocktranslate %}Import duty {{ d }}% = CIF × {{ d }}%{% endblocktranslate %}</td><td class="num">{{ e.duty|floatformat:"2g" }}</td></tr>
+    <tr><td>{% blocktranslate %}Import VAT {{ v }}% = (CIF + duty) × {{ v }}%{% endblocktranslate %}</td><td class="num">{{ e.vat|floatformat:"2g" }}</td></tr>
+    {% endwith %}
+    <tr class="table-warning"><th>{% translate "Total import tax" %}</th><th class="num">{{ e.total_tax|floatformat:"2g" }}</th></tr>
+    <tr class="table-light"><th colspan="2">{% translate "What it means for the business" %}</th></tr>
+    <tr><td>{% translate "Total paid at import (CIF + duty + VAT)" %}<div class="small text-muted">{% translate "Cash needed to get the goods out of customs" %}</div></td><td class="num">{{ e.total_paid|floatformat:"2g" }}</td></tr>
+    <tr class="table-success"><th>{% translate "Landed cost (CIF + duty)" %}<div class="small fw-normal text-muted">{% translate "Real cost of the goods: import VAT is reclaimed as input VAT" %}</div></th><th class="num">{{ e.landed_cost|floatformat:"2g" }}</th></tr>
     {% if e.quantity > 1 %}
-    <tr><td>Landed cost per unit ({{ e.quantity }} units)</td><td class="num">{{ e.unit_landed_cost|floatformat:"2g" }}</td></tr>
+    <tr><td>{% blocktranslate with q=e.quantity %}Landed cost per unit ({{ q }} units){% endblocktranslate %}</td><td class="num">{{ e.unit_landed_cost|floatformat:"2g" }}</td></tr>
     {% endif %}
   </tbody>
 </table>
-<p class="small text-muted">All amounts in THB.</p>
+<p class="small text-muted">{% translate "All amounts in THB." %}</p>

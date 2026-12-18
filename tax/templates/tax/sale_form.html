@@ -1,12 +1,12 @@
-{% extends "tax/base.html" %}
-{% block title %}{% if original %}Edit sale {{ original.invoice_no }}{% else %}New sale{% endif %}{% endblock %}
+{% extends "tax/base.html" %}{% load i18n %}
+{% block title %}{% if original %}{% blocktranslate with no=original.invoice_no %}Edit sale {{ no }}{% endblocktranslate %}{% else %}{% translate "New sale / export" %}{% endif %}{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">{% if original %}Edit sale {{ original.invoice_no }}{% else %}New sale / export{% endif %}</h1>
-{% if original %}<div class="alert alert-warning">Rates are looked up again for the entry's date and product. Every changed value is saved in the change history with your reason.</div>{% endif %}
-<p class="text-muted">Domestic sales charge VAT at the rate on the entry date. Exports to South Korea are zero-rated (VAT 0%).</p>
+<h1 class="h3 mb-3">{% if original %}{% blocktranslate with no=original.invoice_no %}Edit sale {{ no }}{% endblocktranslate %}{% else %}{% translate "New sale / export" %}{% endif %}</h1>
+{% if original %}<div class="alert alert-warning">{% translate "Rates are looked up again for the entry's date and product. Every changed value is saved in the change history with your reason." %}</div>{% endif %}
+<p class="text-muted">{% translate "Domestic sales charge VAT at the rate on the entry date. Exports to South Korea are zero-rated (VAT 0%)." %}</p>
 {% include "tax/_form.html" %}
 {% if preview %}
-  <h2 class="h5">Preview (not saved)</h2>
+  <h2 class="h5">{% translate "Preview (not saved)" %}</h2>
   {% include "tax/_sale_breakdown.html" with e=preview %}
 {% endif %}
 {% endblock %}

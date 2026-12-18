@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.translation import gettext as _
 
 from .forms import ImportEditForm, ImportEntryForm, SaleEditForm, SaleEntryForm
 from .models import EntryChange, ImportEntry, SaleEntry
@@ -64,14 +65,14 @@ def _entry_form(request, kind, original):
         else:
             changes = EntryChange.diff(original, entry)
             if not changes:
-                messages.info(request, "Nothing changed.")
+                messages.info(request, _("Nothing changed."))
                 return redirect(f"{kind}_detail", pk=entry.pk)
             with transaction.atomic():
                 entry.save()
                 EntryChange.objects.create(
                     kind=kind, entry_id=entry.pk, reason=form.cleaned_data["reason"], changes=changes
                 )
-            messages.success(request, f"Saved. {len(changes)} value(s) changed; see the change history below.")
+            messages.success(request, _("Saved. %(n)d value(s) changed; see the change history below.") % {"n": len(changes)})
             return redirect(f"{kind}_detail", pk=entry.pk)
     elif request.method == "GET" and original is None:
         form.initial.setdefault("date", datetime.date.today())

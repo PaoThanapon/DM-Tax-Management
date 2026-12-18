@@ -1,5 +1,5 @@
-<form class="d-flex gap-2 align-items-center mb-3" method="get">
+{% load i18n %}<form class="d-flex gap-2 align-items-center mb-3" method="get">
   <input type="month" name="month" value="{{ month }}" class="form-control" style="max-width:200px">
-  <button class="btn btn-outline-secondary">Filter</button>
-  {% if month %}<a href="?" class="btn btn-link">Show all</a>{% endif %}
+  <button class="btn btn-outline-secondary">{% translate "Filter" %}</button>
+  {% if month %}<a href="?" class="btn btn-link">{% translate "Show all" %}</a>{% endif %}
 </form>

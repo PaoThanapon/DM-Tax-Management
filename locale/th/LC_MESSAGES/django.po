@@ -1,0 +1,538 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-18 20:07+0700\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: th\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "K-POP Tax Management – Settings"
+msgstr "K-POP Tax Management – ตั้งค่า"
+
+msgid "Import duty history (to change the rate, add a row with the date it takes effect)"
+msgstr "ประวัติอากรขาเข้า (เปลี่ยนอัตรา = เพิ่มแถวใหม่พร้อมวันที่เริ่มมีผล)"
+
+msgid "current import duty %"
+msgstr "อากรขาเข้าปัจจุบัน %"
+
+msgid "Reason for this change"
+msgstr "เหตุผลที่แก้ไข"
+
+msgid "Required. Kept in the entry's change history."
+msgstr "จำเป็นต้องกรอก เก็บไว้ในประวัติการแก้ไขของรายการ"
+
+msgid "Percent, e.g. 7 = 7%"
+msgstr "เปอร์เซ็นต์ เช่น 7 = 7%"
+
+msgid "THB (Baht)"
+msgstr "THB (บาท)"
+
+msgid "KRW (Won)"
+msgstr "KRW (วอน)"
+
+msgid "name"
+msgstr "ชื่อ"
+
+msgid "product"
+msgstr "สินค้า"
+
+msgid "products"
+msgstr "สินค้า"
+
+msgid "import duty %"
+msgstr "อากรขาเข้า %"
+
+msgid "effective from"
+msgstr "มีผลตั้งแต่"
+
+msgid "import duty rate"
+msgstr "อัตราอากรขาเข้า"
+
+msgid "import duty rates"
+msgstr "อัตราอากรขาเข้า"
+
+#, python-format
+msgid "No import duty rate is set for this product on %(date)s."
+msgstr "ยังไม่ได้ตั้งอัตราอากรขาเข้าของสินค้านี้สำหรับวันที่ %(date)s"
+
+msgid "VAT %"
+msgstr "VAT %"
+
+msgid "VAT rate"
+msgstr "อัตรา VAT"
+
+msgid "VAT rates"
+msgstr "อัตรา VAT"
+
+#, python-format
+msgid "No VAT rate is set for %(date)s."
+msgstr "ยังไม่ได้ตั้งอัตรา VAT สำหรับวันที่ %(date)s"
+
+msgid "date"
+msgstr "วันที่"
+
+msgid "invoice no."
+msgstr "เลขที่ invoice"
+
+msgid "quantity"
+msgstr "จำนวน"
+
+msgid "currency"
+msgstr "สกุลเงิน"
+
+msgid "exchange rate (THB per 1 KRW)"
+msgstr "อัตราแลกเปลี่ยน (บาท ต่อ 1 วอน)"
+
+msgid "1 KRW = ? THB, e.g. 0.025. THB entries use 1."
+msgstr "1 วอน = กี่บาท เช่น 0.025 (รายการเงินบาทใช้ 1)"
+
+msgid "invoice file"
+msgstr "ไฟล์ invoice"
+
+msgid "note"
+msgstr "หมายเหตุ"
+
+msgid "recorded at"
+msgstr "บันทึกเมื่อ"
+
+msgid "Exchange rate must be 1 for THB."
+msgstr "เงินบาทต้องใช้อัตราแลกเปลี่ยน 1"
+
+msgid "Exchange rate must be positive."
+msgstr "อัตราแลกเปลี่ยนต้องมากกว่า 0"
+
+msgid "1 KRW is worth less than 1 THB (about 0.025). Did you enter THB→KRW (e.g. 40) instead?"
+msgstr "อัตราแลกเปลี่ยนไม่ถูกต้อง: 1 วอนมีค่าน้อยกว่า 1 บาท (ประมาณ 0.025) กรอกกลับด้านเป็น บาท→วอน (เช่น 40) หรือเปล่า?"
+
+msgid "supplier"
+msgstr "ผู้ขาย (supplier)"
+
+msgid "FOB (goods price)"
+msgstr "ราคาสินค้า (FOB)"
+
+msgid "freight"
+msgstr "ค่าขนส่ง (freight)"
+
+msgid "insurance"
+msgstr "ค่าประกันภัย (insurance)"
+
+msgid "customs document"
+msgstr "ใบขนสินค้า / เอกสารศุลกากร"
+
+msgid "FOB (THB)"
+msgstr "FOB (บาท)"
+
+msgid "freight (THB)"
+msgstr "ค่าขนส่ง (บาท)"
+
+msgid "insurance (THB)"
+msgstr "ค่าประกันภัย (บาท)"
+
+msgid "CIF"
+msgstr "มูลค่าศุลกากร (CIF)"
+
+msgid "import duty"
+msgstr "อากรขาเข้า"
+
+msgid "import VAT"
+msgstr "VAT นำเข้า"
+
+msgid "total import tax"
+msgstr "ภาษีนำเข้ารวม"
+
+msgid "landed cost"
+msgstr "ต้นทุนจริง (landed cost)"
+
+msgid "CIF + duty: real cost (import VAT is reclaimable)"
+msgstr "CIF + อากร: ต้นทุนจริง (VAT นำเข้าหักคืนได้)"
+
+msgid "total paid at import"
+msgstr "เงินที่จ่ายตอนนำเข้า"
+
+msgid "CIF + duty + import VAT: cash paid out"
+msgstr "CIF + อากร + VAT นำเข้า: เงินที่จ่ายออกไปจริง"
+
+msgid "import entry"
+msgstr "รายการนำเข้า"
+
+msgid "import entries"
+msgstr "รายการนำเข้า"
+
+msgid "Domestic (Thailand)"
+msgstr "ขายในประเทศ (ไทย)"
+
+msgid "Export (South Korea) – VAT 0%"
+msgstr "ส่งออก (เกาหลีใต้) – VAT 0%"
+
+msgid "sale type"
+msgstr "ประเภทการขาย"
+
+msgid "customer"
+msgstr "ลูกค้า"
+
+msgid "amount"
+msgstr "ยอดขาย"
+
+msgid "Sale amount before VAT, in the chosen currency"
+msgstr "ยอดขายก่อน VAT ในสกุลเงินที่เลือก"
+
+msgid "amount (THB)"
+msgstr "ยอดขาย (บาท)"
+
+msgid "VAT"
+msgstr "VAT"
+
+msgid "total"
+msgstr "รวม"
+
+msgid "sale entry"
+msgstr "รายการขาย"
+
+msgid "sale entries"
+msgstr "รายการขาย"
+
+msgid "kind"
+msgstr "ประเภท"
+
+msgid "entry id"
+msgstr "รหัสรายการ"
+
+msgid "changed at"
+msgstr "แก้ไขเมื่อ"
+
+msgid "reason"
+msgstr "เหตุผล"
+
+msgid "changes"
+msgstr "สิ่งที่เปลี่ยน"
+
+msgid "entry change"
+msgstr "ประวัติการแก้ไข"
+
+msgid "entry changes"
+msgstr "ประวัติการแก้ไข"
+
+msgid "Preview tax"
+msgstr "ดูผลภาษี (Preview)"
+
+msgid "Save"
+msgstr "บันทึก"
+
+msgid "Preview does not save. Attached files must be chosen again after a preview."
+msgstr "Preview ยังไม่บันทึก ถ้าแนบไฟล์ไว้ ต้องเลือกไฟล์ใหม่หลัง Preview"
+
+msgid "Change history"
+msgstr "ประวัติการแก้ไข"
+
+msgid "Reason:"
+msgstr "เหตุผล:"
+
+msgid "Field"
+msgstr "ช่อง"
+
+msgid "Before"
+msgstr "ค่าเดิม"
+
+msgid "After"
+msgstr "ค่าใหม่"
+
+msgid "Never edited."
+msgstr "ยังไม่เคยแก้ไข"
+
+#, python-format
+msgid "Converted from %(cur)s at %(rate)s THB per 1 %(cur)s"
+msgstr "แปลงจาก %(cur)s ที่อัตรา %(rate)s บาท ต่อ 1 %(cur)s"
+
+msgid "Goods price (FOB)"
+msgstr "ราคาสินค้า (FOB)"
+
+msgid "Freight"
+msgstr "ค่าขนส่ง"
+
+msgid "Insurance"
+msgstr "ค่าประกันภัย"
+
+msgid "Customs value (CIF) = FOB + freight + insurance"
+msgstr "มูลค่าศุลกากร (CIF) = FOB + ค่าขนส่ง + ค่าประกันภัย"
+
+#, python-format
+msgid "Import duty %(d)s%% = CIF × %(d)s%%"
+msgstr "อากรขาเข้า %(d)s%% = CIF × %(d)s%%"
+
+#, python-format
+msgid "Import VAT %(v)s%% = (CIF + duty) × %(v)s%%"
+msgstr "VAT นำเข้า %(v)s%% = (CIF + อากร) × %(v)s%%"
+
+msgid "Total import tax"
+msgstr "ภาษีนำเข้ารวม"
+
+msgid "What it means for the business"
+msgstr "ความหมายต่อธุรกิจ"
+
+msgid "Total paid at import (CIF + duty + VAT)"
+msgstr "เงินที่จ่ายตอนนำเข้า (CIF + อากร + VAT)"
+
+msgid "Cash needed to get the goods out of customs"
+msgstr "เงินสดที่ต้องเตรียมเพื่อนำของออกจากด่าน"
+
+msgid "Landed cost (CIF + duty)"
+msgstr "ต้นทุนจริง (Landed cost = CIF + อากร)"
+
+msgid "Real cost of the goods: import VAT is reclaimed as input VAT"
+msgstr "ต้นทุนสินค้าจริง: VAT นำเข้าหักคืนเป็นภาษีซื้อได้"
+
+#, python-format
+msgid "Landed cost per unit (%(q)s units)"
+msgstr "ต้นทุนต่อชิ้น (%(q)s ชิ้น)"
+
+msgid "All amounts in THB."
+msgstr "ทุกยอดเป็นเงินบาท"
+
+msgid "Filter"
+msgstr "กรอง"
+
+msgid "Show all"
+msgstr "แสดงทั้งหมด"
+
+msgid "Sale amount (before VAT)"
+msgstr "ยอดขาย (ก่อน VAT)"
+
+#, python-format
+msgid "VAT %(r)s%%"
+msgstr "VAT %(r)s%%"
+
+msgid "(export, zero-rated)"
+msgstr "(ส่งออก ได้ VAT 0%)"
+
+msgid "Total"
+msgstr "รวม"
+
+msgid "Monthly summary"
+msgstr "สรุปรายเดือน"
+
+msgid "Imports"
+msgstr "นำเข้า"
+
+msgid "Sales & exports"
+msgstr "ขาย & ส่งออก"
+
+msgid "Language"
+msgstr "ภาษา"
+
+msgid "Settings (products & rates)"
+msgstr "ตั้งค่า (สินค้า & อัตราภาษี)"
+
+#, python-format
+msgid "Import %(no)s"
+msgstr "รายการนำเข้า %(no)s"
+
+msgid "qty"
+msgstr "จำนวน"
+
+#, python-format
+msgid "Rates in force on %(date)s (stored with this entry): duty %(duty)s%%, VAT %(vat)s%%. Recorded %(created)s."
+msgstr "อัตราที่มีผลในวันที่ %(date)s (เก็บไว้กับรายการนี้): อากร %(duty)s%%, VAT %(vat)s%% · บันทึกเมื่อ %(created)s"
+
+msgid "Documents"
+msgstr "เอกสาร"
+
+msgid "Invoice:"
+msgstr "Invoice:"
+
+msgid "none"
+msgstr "ไม่มี"
+
+msgid "Customs document:"
+msgstr "ใบขนสินค้า:"
+
+msgid "Note:"
+msgstr "หมายเหตุ:"
+
+msgid "Edit"
+msgstr "แก้ไข"
+
+msgid "Back to imports"
+msgstr "กลับไปหน้านำเข้า"
+
+#, python-format
+msgid "Edit import %(no)s"
+msgstr "แก้ไขรายการนำเข้า %(no)s"
+
+msgid "New import"
+msgstr "บันทึกการนำเข้า"
+
+msgid "Rates are looked up again for the entry's date and product. Every changed value is saved in the change history with your reason."
+msgstr "ระบบจะหาอัตราภาษีใหม่ตามวันที่และสินค้าของรายการ ทุกค่าที่เปลี่ยนจะถูกเก็บในประวัติการแก้ไขพร้อมเหตุผล"
+
+#, python-format
+msgid "Enter amounts in the invoice currency. Import duty %% comes from the product, VAT %% from the rate on the entry date; both are stored with the entry."
+msgstr "กรอกยอดตามสกุลเงินใน invoice · อากรขาเข้า %% มาจากสินค้า, VAT %% มาจากอัตราที่มีผลในวันที่ของรายการ ทั้งสองค่าถูกเก็บไว้กับรายการ"
+
+msgid "Preview (not saved)"
+msgstr "ผลคำนวณ (ยังไม่บันทึก)"
+
+msgid "Date"
+msgstr "วันที่"
+
+msgid "Invoice"
+msgstr "Invoice"
+
+msgid "Product"
+msgstr "สินค้า"
+
+msgid "Cur."
+msgstr "สกุลเงิน"
+
+msgid "Duty"
+msgstr "อากร"
+
+msgid "Total tax"
+msgstr "ภาษีรวม"
+
+msgid "Landed cost"
+msgstr "ต้นทุนจริง"
+
+msgid "Docs"
+msgstr "เอกสาร"
+
+msgid "No imports yet."
+msgstr "ยังไม่มีรายการนำเข้า"
+
+#, python-format
+msgid "Sale %(no)s"
+msgstr "รายการขาย %(no)s"
+
+#, python-format
+msgid "VAT rate in force on %(date)s (stored with this entry): %(vat)s%%."
+msgstr "อัตรา VAT ที่มีผลในวันที่ %(date)s (เก็บไว้กับรายการนี้): %(vat)s%%"
+
+#, python-format
+msgid "Exports are charged 0%%."
+msgstr "ส่งออกคิด VAT 0%%"
+
+#, python-format
+msgid "Recorded %(created)s."
+msgstr "· บันทึกเมื่อ %(created)s"
+
+msgid "Back to sales"
+msgstr "กลับไปหน้าขาย"
+
+#, python-format
+msgid "Edit sale %(no)s"
+msgstr "แก้ไขรายการขาย %(no)s"
+
+msgid "New sale / export"
+msgstr "บันทึกการขาย / ส่งออก"
+
+#, python-format
+msgid "Domestic sales charge VAT at the rate on the entry date. Exports to South Korea are zero-rated (VAT 0%%)."
+msgstr "ขายในประเทศคิด VAT ตามอัตราที่มีผลในวันที่ของรายการ · ส่งออกไปเกาหลีใต้คิด VAT 0%%"
+
+msgid "New sale"
+msgstr "บันทึกการขาย"
+
+msgid "Type"
+msgstr "ประเภท"
+
+msgid "Customer"
+msgstr "ลูกค้า"
+
+msgid "Amount"
+msgstr "ยอดขาย"
+
+msgid "Export"
+msgstr "ส่งออก"
+
+msgid "Domestic"
+msgstr "ในประเทศ"
+
+msgid "No sales yet."
+msgstr "ยังไม่มีรายการขาย"
+
+msgid "Monthly tax summary"
+msgstr "สรุปภาษีรายเดือน"
+
+msgid "Show"
+msgstr "แสดง"
+
+msgid "Download CSV"
+msgstr "ดาวน์โหลด CSV"
+
+#, python-format
+msgid "Import tax paid (%(n)s imports)"
+msgstr "ภาษีนำเข้าที่จ่าย (%(n)s รายการ)"
+
+#, python-format
+msgid "Sales (%(d)s domestic · %(x)s export)"
+msgstr "ยอดขาย (ในประเทศ %(d)s · ส่งออก %(x)s)"
+
+msgid "Output VAT"
+msgstr "ภาษีขาย (output VAT)"
+
+#, python-format
+msgid "Export (0%%)"
+msgstr "ส่งออก (0%%)"
+
+msgid "Net VAT (output − input)"
+msgstr "VAT สุทธิ (ภาษีขาย − ภาษีซื้อ)"
+
+msgid "Refundable / carried forward"
+msgstr "ขอคืนได้ / ยกไปหักเดือนหน้า"
+
+msgid "Payable to the Revenue Department"
+msgstr "ต้องชำระให้กรมสรรพากร"
+
+msgid "Customs value (CIF)"
+msgstr "มูลค่าศุลกากร (CIF)"
+
+msgid "Import duty"
+msgstr "อากรขาเข้า"
+
+msgid "Import VAT (input VAT)"
+msgstr "VAT นำเข้า (ภาษีซื้อ)"
+
+msgid "Sales"
+msgstr "การขาย"
+
+msgid "Domestic sales (before VAT)"
+msgstr "ขายในประเทศ (ก่อน VAT)"
+
+#, python-format
+msgid "Export sales (VAT 0%%)"
+msgstr "ยอดส่งออก (VAT 0%%)"
+
+msgid "Net VAT payable"
+msgstr "VAT สุทธิที่ต้องชำระ"
+
+msgid "All amounts in THB. The CSV also lists every entry of the month with the rates it was recorded at."
+msgstr "ทุกยอดเป็นเงินบาท · ไฟล์ CSV มีทุกรายการของเดือนพร้อมอัตราที่ใช้ตอนบันทึก"
+
+msgid "Imports this month"
+msgstr "รายการนำเข้าเดือนนี้"
+
+msgid "tax"
+msgstr "ภาษี"
+
+msgid "None"
+msgstr "ไม่มี"
+
+msgid "Sales this month"
+msgstr "รายการขายเดือนนี้"
+
+msgid "Nothing changed."
+msgstr "ไม่มีอะไรเปลี่ยน"
+
+#, python-format
+msgid "Saved. %(n)d value(s) changed; see the change history below."
+msgstr "บันทึกแล้ว เปลี่ยน %(n)d ค่า ดูประวัติการแก้ไขด้านล่าง"

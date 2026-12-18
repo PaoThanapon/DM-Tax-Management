@@ -5,6 +5,7 @@ It calculates import duty and VAT automatically, converts KRW to THB, keeps invo
 and customs documents with each entry, and produces a monthly tax summary with a CSV download.
 
 Stack: Python 3 · Django · SQLite · Django templates + Bootstrap
+Languages: Thai (default) and English — **TH | EN** button in the top bar.
 
 ## Run
 
@@ -54,6 +55,20 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
   old entry (e.g. wrong product or date) still gets the right rates for that date.
 - Entries are edited in the app (`/imports/<id>/edit/`); each edit needs a reason and is stored in
   `EntryChange` with every old → new value, shown on the entry's page.
+
+## Translations
+
+UI text is marked with Django i18n (`{% translate %}`, `gettext_lazy`). Thai strings live in
+`locale/th/LC_MESSAGES/django.po`; the compiled `django.mo` is committed, so nothing extra is
+needed to run. After changing text:
+
+```bash
+python manage.py makemessages -l th --no-wrap --no-location --ignore=.venv
+# edit locale/th/LC_MESSAGES/django.po
+python manage.py compilemessages -l th --ignore=.venv   # needs GNU gettext
+```
+
+The CSV report stays in English so its layout is the same whichever language is selected.
 
 ## Test
 
