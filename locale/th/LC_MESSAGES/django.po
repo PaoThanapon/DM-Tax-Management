@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 20:18+0700\n"
+"POT-Creation-Date: 2026-12-18 20:41+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,6 +25,45 @@ msgstr "Duty rate history (เปลี่ยนอัตรา = เพิ่�
 
 msgid "current import duty %"
 msgstr "Import duty % ปัจจุบัน"
+
+msgid "Site administration"
+msgstr "ตั้งค่าระบบ (Settings)"
+
+msgid "Recent actions"
+msgstr "รายการล่าสุด (Recent actions)"
+
+msgid "My actions"
+msgstr "ที่ฉันทำ"
+
+msgid "None available"
+msgstr "ยังไม่มี"
+
+msgid "View"
+msgstr "ดู"
+
+msgid "Add"
+msgstr "เพิ่ม"
+
+msgid "Change"
+msgstr "แก้ไข"
+
+msgid "Authentication and Authorization"
+msgstr "ผู้ใช้และสิทธิ์ (Users & Permissions)"
+
+msgid "user"
+msgstr "ผู้ใช้งาน (User)"
+
+msgid "users"
+msgstr "ผู้ใช้งาน (Users)"
+
+msgid "group"
+msgstr "กลุ่มผู้ใช้ (Group)"
+
+msgid "groups"
+msgstr "กลุ่มผู้ใช้ (Groups)"
+
+msgid "Tax"
+msgstr "ภาษี (Tax)"
 
 msgid "Reason for this change"
 msgstr "เหตุผลที่แก้ไข (Reason)"
@@ -48,7 +87,7 @@ msgid "product"
 msgstr "สินค้า (Product)"
 
 msgid "products"
-msgstr "Products"
+msgstr "สินค้า (Products)"
 
 msgid "import duty %"
 msgstr "Import duty %"
@@ -57,10 +96,10 @@ msgid "effective from"
 msgstr "เริ่มมีผล (Effective from)"
 
 msgid "import duty rate"
-msgstr "Duty rate"
+msgstr "อัตราอากร (Duty rate)"
 
 msgid "import duty rates"
-msgstr "Duty rates"
+msgstr "อัตราอากร (Duty rates)"
 
 #, python-format
 msgid "No import duty rate is set for this product on %(date)s."
@@ -70,10 +109,10 @@ msgid "VAT %"
 msgstr "VAT %"
 
 msgid "VAT rate"
-msgstr "VAT rate"
+msgstr "อัตรา VAT (VAT rate)"
 
 msgid "VAT rates"
-msgstr "VAT rates"
+msgstr "อัตรา VAT (VAT rates)"
 
 #, python-format
 msgid "No VAT rate is set for %(date)s."
@@ -164,10 +203,10 @@ msgid "CIF + duty + import VAT: cash paid out"
 msgstr "CIF + Duty + Import VAT = เงินที่จ่ายจริง"
 
 msgid "import entry"
-msgstr "Import entry"
+msgstr "รายการนำเข้า (Import entry)"
 
 msgid "import entries"
-msgstr "Import entries"
+msgstr "รายการนำเข้า (Import entries)"
 
 msgid "Domestic (Thailand)"
 msgstr "ขายในไทย (Domestic)"
@@ -197,10 +236,10 @@ msgid "total"
 msgstr "Total"
 
 msgid "sale entry"
-msgstr "Sale entry"
+msgstr "รายการขาย (Sale entry)"
 
 msgid "sale entries"
-msgstr "Sale entries"
+msgstr "รายการขาย (Sale entries)"
 
 msgid "kind"
 msgstr "Kind"
@@ -218,10 +257,10 @@ msgid "changes"
 msgstr "Changes"
 
 msgid "entry change"
-msgstr "Change log"
+msgstr "ประวัติการแก้ไข (Change log)"
 
 msgid "entry changes"
-msgstr "Change log"
+msgstr "ประวัติการแก้ไข (Change log)"
 
 msgid "Preview tax"
 msgstr "Preview"

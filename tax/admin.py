@@ -1,9 +1,10 @@
 from django.contrib import admin
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, gettext_noop
 
 from .models import DutyRate, EntryChange, ImportEntry, Product, SaleEntry, VatRate
 
 admin.site.site_header = _("K-POP Tax Management – Settings")
+admin.site.site_title = "K-POP Tax"
 
 
 class DutyRateInline(admin.TabularInline):
@@ -64,3 +65,13 @@ class SaleEntryAdmin(EntryAdmin):
 class EntryChangeAdmin(ReadOnlyAdmin):
     list_display = ["changed_at", "kind", "entry_id", "reason"]
     list_filter = ["kind"]
+
+
+# Wording of Django's own admin/auth labels. Listed here so makemessages keeps them in our
+# locale file, whose translations take priority over Django's (e.g. Thai "None available").
+_DJANGO_LABELS = [
+    gettext_noop("Site administration"), gettext_noop("Recent actions"), gettext_noop("My actions"),
+    gettext_noop("None available"), gettext_noop("View"), gettext_noop("Add"), gettext_noop("Change"),
+    gettext_noop("Authentication and Authorization"),
+    gettext_noop("user"), gettext_noop("users"), gettext_noop("group"), gettext_noop("groups"),
+]
