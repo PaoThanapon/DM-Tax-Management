@@ -23,9 +23,14 @@
   {% block content %}{% endblock %}
 </main>
 <script>
-  // THB entries always use exchange rate 1.
+  // Exchange rate is only asked for KRW; THB always uses 1 (the server checks both).
   const cur = document.getElementById("id_currency"), fx = document.getElementById("id_exchange_rate");
-  function syncFx() { if (cur.value === "THB") { fx.value = "1"; fx.readOnly = true; } else { fx.readOnly = false; } }
+  function syncFx() {
+    const thb = cur.value === "THB";
+    fx.closest("div").hidden = thb;
+    if (thb) fx.value = "1";
+    else if (fx.value === "1") fx.value = "";  // make the user type the real rate
+  }
   if (cur && fx) { cur.addEventListener("change", syncFx); syncFx(); }
 </script>
 </body>
