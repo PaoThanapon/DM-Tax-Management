@@ -119,7 +119,7 @@ msgid "supplier"
 msgstr "Supplier"
 
 msgid "FOB (goods price)"
-msgstr "FOB (ราคาสินค้า)"
+msgstr "ราคาสินค้า (FOB)"
 
 msgid "freight"
 msgstr "Freight (ค่าขนส่ง)"
@@ -255,7 +255,7 @@ msgid "Converted from %(cur)s at %(rate)s THB per 1 %(cur)s"
 msgstr "แปลงจาก %(cur)s ที่ Exchange rate %(rate)s THB / 1 %(cur)s"
 
 msgid "Goods price (FOB)"
-msgstr "FOB (ราคาสินค้า)"
+msgstr "ราคาสินค้า (FOB)"
 
 msgid "Freight"
 msgstr "Freight (ค่าขนส่ง)"
