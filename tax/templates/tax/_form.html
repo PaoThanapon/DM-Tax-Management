@@ -1,13 +1,13 @@
 {% load i18n %}<form method="post" enctype="multipart/form-data" class="card card-body mb-4">
   {% csrf_token %}
-  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div data-errors="__all__">{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}</div>
   <div class="row g-3">
     {% for field in form %}
       <div class="{% if field.name == 'note' or field.name == 'reason' %}col-12{% else %}col-md-4{% endif %}">
         <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
         {% if field.field.money %}<div class="input-group">{{ field }}<span class="input-group-text" data-currency-tag>{{ form.currency.value|default:"THB" }}</span></div>{% else %}{{ field }}{% endif %}
         {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-        {% for err in field.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+        <div data-errors="{{ field.name }}">{% for err in field.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}</div>
       </div>
     {% endfor %}
   </div>
@@ -16,5 +16,5 @@
     <button name="save" class="btn btn-primary">{% translate "Save" %}</button>
   </div>
   {{ fx|json_script:"fx-rates" }}
-  <div class="form-text"><span class="text-danger">*</span> {% translate "Required" %} · {% translate "Preview does not save. Attached files must be chosen again after a preview." %}</div>
+  <div class="form-text"><span class="text-danger">*</span> {% translate "Required" %} · {% translate "Preview does not save." %}</div>
 </form>

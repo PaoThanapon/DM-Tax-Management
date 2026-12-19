@@ -15,10 +15,10 @@ class EntryForm(forms.ModelForm):
 
 
 class MoneyInput(forms.TextInput):
-    """Text box (a number box cannot show commas) that shows money as 1,234,567.50."""
+    """Text box (a number box cannot show commas) that shows 1,234,567.50, or 1,200 when whole."""
 
-    def __init__(self):
-        super().__init__(attrs={"inputmode": "decimal", "data-money": ""})
+    def __init__(self, whole=False):
+        super().__init__(attrs={"inputmode": "numeric" if whole else "decimal", "data-money": "whole" if whole else ""})
 
     def format_value(self, value):
         try:
@@ -36,10 +36,20 @@ class MoneyField(forms.DecimalField):
         return super().to_python(value.replace(",", "").strip() if isinstance(value, str) else value)
 
 
+class CountField(forms.IntegerField):
+    """Quantity: accepts 1,200 as well as 1200."""
+
+    def __init__(self, **kwargs):
+        kwargs["widget"] = MoneyInput(whole=True)
+        super().__init__(**kwargs)
+
+    def to_python(self, value):
+        return super().to_python(value.replace(",", "").strip() if isinstance(value, str) else value)
+
+
 SAME_CURRENCY = _("FOB, freight and insurance use the same currency and rate; all three are converted to THB.")
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 NOTE = forms.Textarea(attrs={"rows": 2})
-QTY = forms.NumberInput(attrs={"min": 1})
 
 
 class ImportEntryForm(EntryForm):
@@ -49,8 +59,8 @@ class ImportEntryForm(EntryForm):
             "date", "invoice_no", "supplier", "product", "quantity", "currency", "exchange_rate",
             "fob", "freight", "insurance", "invoice_file", "customs_doc", "note",
         ]
-        widgets = {"date": DATE, "note": NOTE, "quantity": QTY}
-        field_classes = {"fob": MoneyField, "freight": MoneyField, "insurance": MoneyField}
+        widgets = {"date": DATE, "note": NOTE}
+        field_classes = {"quantity": CountField, "fob": MoneyField, "freight": MoneyField, "insurance": MoneyField}
         help_texts = {"fob": SAME_CURRENCY}
 
 
@@ -62,8 +72,8 @@ class SaleEntryForm(EntryForm):
             "date", "sale_type", "customer", "product", "quantity",
             "currency", "exchange_rate", "amount", "invoice_file", "customs_doc", "note",
         ]
-        widgets = {"date": DATE, "note": NOTE, "quantity": QTY}
-        field_classes = {"amount": MoneyField}
+        widgets = {"date": DATE, "note": NOTE}
+        field_classes = {"quantity": CountField, "amount": MoneyField}
 
 
 class EditMixin(forms.Form):

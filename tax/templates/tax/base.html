@@ -67,7 +67,7 @@
   // Money boxes: thousands commas while typing (the server accepts them); the caret stays after the same digit.
   document.querySelectorAll("input[data-money]").forEach((el) => el.addEventListener("input", () => {
     const before = el.value.slice(0, el.selectionStart).replace(/[^\d.]/g, "").length;
-    let [int, ...dec] = el.value.replace(/[^\d.]/g, "").split(".");
+    let [int, ...dec] = el.value.replace(el.dataset.money === "whole" ? /\D/g : /[^\d.]/g, "").split(".");
     const zeros = int.length - (int.replace(/^0+(?=\d)/, "")).length;  // typing after the default 0
     int = int.slice(zeros);
     el.value = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (dec.length ? "." + dec.join("") : "");
@@ -75,6 +75,23 @@
     for (let seen = 0; pos < el.value.length && seen < before - zeros; pos++) if (el.value[pos] !== ",") seen++;
     el.setSelectionRange(pos, pos);
   }));
+
+  // Preview without reloading the page, so the files already chosen stay chosen (a browser never
+  // refills a file box). Files are not sent for a preview; they go up once, with Save.
+  const pv = document.querySelector("button[name=preview]"), pvBox = document.getElementById("preview");
+  if (pv && pvBox) pv.addEventListener("click", async (ev) => {
+    ev.preventDefault();
+    const data = new FormData(pv.form);
+    for (const [k, v] of [...data]) if (v instanceof File) data.delete(k);
+    data.append("preview", "");
+    const res = await fetch(location.href, { method: "POST", body: data });
+    const page = new DOMParser().parseFromString(await res.text(), "text/html");
+    pv.form.querySelectorAll("[data-errors]").forEach((el) => {
+      el.innerHTML = page.querySelector(`[data-errors="${el.dataset.errors}"]`)?.innerHTML ?? "";
+    });
+    pvBox.innerHTML = page.getElementById("preview")?.innerHTML ?? "";
+    (pvBox.innerHTML ? pvBox : pv.form).scrollIntoView({ behavior: "smooth" });
+  });
 
   // Sales: the customs document (export declaration) is only asked for exports.
   const st = document.getElementById("id_sale_type"), doc = document.getElementById("id_customs_doc");

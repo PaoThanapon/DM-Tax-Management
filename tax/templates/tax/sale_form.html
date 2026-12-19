@@ -6,8 +6,8 @@
 <p class="text-muted">{% translate "Domestic sales charge VAT at the rate on the entry date. Exports to South Korea are zero-rated (VAT 0%)." %}
 {% if not original %}{% translate "The invoice no. (K-INV-00001, K-INV-00002, …) is assigned automatically when you save." %}{% endif %}</p>
 {% include "tax/_form.html" %}
-{% if preview %}
+<div id="preview">{% if preview %}
   <h2 class="h5">{% translate "Preview (not saved)" %}</h2>
   {% include "tax/_sale_breakdown.html" with e=preview %}
-{% endif %}
+{% endif %}</div>
 {% endblock %}

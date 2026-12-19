@@ -2,7 +2,7 @@
 {% block title %}{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}{% endblock %}
 {% block content %}
 <h1 class="h3">{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}</h1>
-<p class="text-muted">{{ e.date }} · {{ e.product }} · {% translate "qty" %} {{ e.quantity }}{% if e.customer %} · {% translate "customer" %} {{ e.customer }}{% endif %}</p>
+<p class="text-muted">{{ e.date }} · {{ e.product }} · {% translate "qty" %} {{ e.quantity|floatformat:"0g" }}{% if e.customer %} · {% translate "customer" %} {{ e.customer }}{% endif %}</p>
 {% include "tax/_sale_breakdown.html" %}
 <p class="small text-muted">{% blocktranslate with date=e.date vat=e.vat_rate %}VAT rate in force on {{ date }} (stored with this entry): {{ vat }}%.{% endblocktranslate %}{% if e.sale_type == "EXPORT" %} {% translate "Exports are charged 0%." %}{% endif %} {% blocktranslate with created=e.created_at %}Recorded {{ created }}.{% endblocktranslate %}</p>
 <p>{% translate "Invoice:" %} {% if e.invoice_file %}<a href="{{ e.invoice_file.url }}">{{ e.invoice_file.name }}</a>{% else %}<span class="text-muted">{% translate "none" %}</span>{% endif %}</p>

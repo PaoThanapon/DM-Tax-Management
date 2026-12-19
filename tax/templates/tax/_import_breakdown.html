@@ -16,7 +16,7 @@
     <tr><td>{% translate "Total paid at import (CIF + duty + VAT)" %}<div class="small text-muted">{% translate "Cash needed to get the goods out of customs" %}</div></td><td class="num">{{ e.total_paid|floatformat:"2g" }}</td></tr>
     <tr class="table-success"><th>{% translate "Landed cost (CIF + duty)" %}<div class="small fw-normal text-muted">{% translate "Real cost of the goods: import VAT is reclaimed as input VAT" %}</div></th><th class="num">{{ e.landed_cost|floatformat:"2g" }}</th></tr>
     {% if e.quantity > 1 %}
-    <tr><td>{% blocktranslate with q=e.quantity %}Landed cost per unit ({{ q }} units){% endblocktranslate %}</td><td class="num">{{ e.unit_landed_cost|floatformat:"2g" }}</td></tr>
+    <tr><td>{% blocktranslate with q=e.quantity|floatformat:"0g" %}Landed cost per unit ({{ q }} units){% endblocktranslate %}</td><td class="num">{{ e.unit_landed_cost|floatformat:"2g" }}</td></tr>
     {% endif %}
   </tbody>
 </table>

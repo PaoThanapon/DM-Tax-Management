@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 02:43+0700\n"
+"POT-Creation-Date: 2026-12-20 02:59+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -305,8 +305,8 @@ msgstr "บันทึก"
 msgid "Required"
 msgstr "ต้องกรอก"
 
-msgid "Preview does not save. Attached files must be chosen again after a preview."
-msgstr "Preview ยังไม่บันทึก · ไฟล์แนบต้องเลือกใหม่หลังกด Preview"
+msgid "Preview does not save."
+msgstr "Preview ยังไม่บันทึก"
 
 msgid "Change history"
 msgstr "Change history"
@@ -730,6 +730,7 @@ msgstr "ยกเลิก"
 
 msgid "Save anyway"
 msgstr "บันทึกต่อ"
+
 
 #, python-format
 #~ msgid "You are changing or deleting a rate that is already in use (%(n)s saved entries in its period)."

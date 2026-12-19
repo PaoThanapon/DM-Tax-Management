@@ -788,3 +788,24 @@ class MoneyInputTests(TestCase):
         self.assertContains(r, "all three are converted to THB")
         self.assertContains(self.client.get("/sales/new/"), "data-currency-tag>THB<")
 
+    def test_quantity_takes_commas(self):
+        self.client.post("/imports/new/", {**self.form, "quantity": "1,200", "save": ""})
+        e = ImportEntry.objects.get()
+        self.assertEqual(e.quantity, 1200)
+        self.assertContains(self.client.get(f"/imports/{e.pk}/"), "1,200")
+        self.assertContains(self.client.post("/imports/new/", {**self.form, "invoice_no": "INV-9", "quantity": "1,200", "preview": ""}), "(1,200 units)")
+        r = self.client.get(f"/imports/{e.pk}/edit/")
+        self.assertContains(r, 'value="1,200"')
+        self.assertContains(r, 'data-money="whole"')
+        r = self.client.post("/imports/new/", {**self.form, "invoice_no": "INV-2", "quantity": "0", "save": ""})
+        self.assertEqual(ImportEntry.objects.count(), 1)
+
+    def test_preview_is_in_page_and_keeps_files(self):
+        r = self.client.post("/imports/new/", {**self.form, "preview": ""})
+        self.assertContains(r, '<div id="preview">')
+        self.assertContains(r, 'data-errors="fob"')
+        self.assertNotContains(r, "chosen again")
+        self.assertFalse(ImportEntry.objects.exists())
+        r = self.client.post("/imports/new/", {**self.form, "fob": "", "preview": ""})
+        self.assertContains(r, 'data-errors="fob"><div class="text-danger small">')
+
