@@ -12,6 +12,11 @@
            background:#fff;border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius)}
     .fact-label{font-size:.8rem;color:var(--bs-secondary-color);line-height:1.2;margin-bottom:.15rem}
     .fact-value{line-height:1.4}
+    /* Entry lists: one line per value, room between the numbers, long names cut with "…" (hover shows all). */
+    .list-table th,.list-table td{padding:.55rem .75rem;vertical-align:middle}
+    .list-table thead th{font-size:.85rem;color:var(--bs-secondary-color);font-weight:600;white-space:nowrap}
+    .list-table tfoot td{border-top:2px solid var(--bs-border-color);border-bottom:0}
+    .list-table .clip{max-width:13rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   </style>
   {% block head %}{% endblock %}
 </head>

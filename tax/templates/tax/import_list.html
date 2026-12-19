@@ -6,23 +6,32 @@
   <a href="{% url 'import_create' %}" class="btn btn-primary">+ {% translate "New import" %}</a>
 </div>
 {% include "tax/_month_filter.html" %}
-<table class="table table-sm table-hover bg-white">
-  <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Invoice" %}</th><th>{% translate "Supplier" %}</th><th>{% translate "Product" %}</th><th>{% translate "Cur." %}</th><th class="num">CIF</th><th class="num">{% translate "Duty" %}</th><th class="num">VAT</th><th class="num">{% translate "Total tax" %}</th><th class="num">{% translate "Landed cost" %}</th><th>{% translate "Docs" %}</th></tr></thead>
+<div class="table-responsive">
+<table class="table table-hover bg-white list-table caption-top">
+  <caption class="small">{% translate "All amounts are in THB. Entries bought in another currency show it next to the invoice no." %}</caption>
+  <thead><tr><th>{% translate "Date" context "list header" %}</th><th>{% translate "Invoice · Supplier" context "list header" %}</th><th>{% translate "Product" context "list header" %}</th><th class="num">CIF</th><th class="num">{% translate "Duty" context "list header" %}</th><th class="num">VAT</th><th class="num">{% translate "Total tax" context "list header" %}</th><th class="num">{% translate "Landed cost" context "list header" %}</th><th>{% translate "Docs" context "list header" %}</th></tr></thead>
   <tbody>
   {% for e in entries %}
     <tr>
-      <td class="text-nowrap">{{ e.date }}</td>
-      <td class="text-nowrap"><a href="{% url 'import_detail' e.pk %}">{{ e.invoice_no }}</a></td>
-      <td>{{ e.supplier }}</td>
-      <td>{{ e.product.name }}</td><td>{{ e.currency }}</td>
+      <td class="text-nowrap">{{ e.date|date:"d/m/Y" }}</td>
+      <td><div class="text-nowrap"><a href="{% url 'import_detail' e.pk %}">{{ e.invoice_no }}</a>{% if e.currency != "THB" %} <span class="badge text-bg-light border fw-normal">{{ e.currency }}</span>{% endif %}</div>
+          <div class="small text-muted clip" title="{{ e.supplier }}">{{ e.supplier }}</div></td>
+      <td><div class="clip" title="{{ e.product.name }}">{{ e.product.name }}</div></td>
       <td class="num">{{ e.cif|floatformat:"2g" }}</td><td class="num">{{ e.duty|floatformat:"2g" }}</td>
-      <td class="num">{{ e.vat|floatformat:"2g" }}</td><td class="num">{{ e.total_tax|floatformat:"2g" }}</td>
+      <td class="num">{{ e.vat|floatformat:"2g" }}</td><td class="num fw-semibold">{{ e.total_tax|floatformat:"2g" }}</td>
       <td class="num">{{ e.landed_cost|floatformat:"2g" }}</td>
-      <td>{% if e.invoice_file %}<span class="badge text-bg-light border">📄 {% translate "Invoice" %}</span> {% endif %}{% if e.customs_doc %}<span class="badge text-bg-light border">🛃 {% translate "Import customs doc" %}</span>{% endif %}</td>
+      <td class="text-nowrap">{% include "tax/_doc_icons.html" with customs_label=_("import customs declaration") %}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="11" class="text-muted">{% if filtered %}{% translate "No matching entries." %}{% else %}{% translate "No imports yet." %}{% endif %}</td></tr>
+    <tr><td colspan="9" class="text-muted">{% if filtered %}{% translate "No matching entries." %}{% else %}{% translate "No imports yet." %}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
+  {% if entries %}<tfoot><tr class="fw-semibold">
+    <td colspan="3">{% blocktranslate count n=totals.n %}Total of {{ n }} entry{% plural %}Total of {{ n }} entries{% endblocktranslate %}</td>
+    <td class="num">{{ totals.cif|floatformat:"2g" }}</td><td class="num">{{ totals.duty|floatformat:"2g" }}</td>
+    <td class="num">{{ totals.vat|floatformat:"2g" }}</td><td class="num">{{ totals.total_tax|floatformat:"2g" }}</td>
+    <td class="num">{{ totals.landed_cost|floatformat:"2g" }}</td><td></td>
+  </tr></tfoot>{% endif %}
 </table>
+</div>
 {% endblock %}

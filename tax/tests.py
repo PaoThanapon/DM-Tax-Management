@@ -338,8 +338,8 @@ class ExportCustomsDocTests(TestCase):
         self.sale(sale_type="EXPORT", customs_doc="customs/x.pdf")
         ImportEntry.objects.create(date=self.day, invoice_no="I", supplier=sup("S"), product=self.album, fob=100,
                                    freight=0, insurance=0, customs_doc="customs/y.pdf")
-        self.assertContains(self.client.get("/sales/"), "Export customs doc<")
-        self.assertContains(self.client.get("/imports/"), "Import customs doc<")
+        self.assertContains(self.client.get("/sales/"), 'title="Export customs declaration"')
+        self.assertContains(self.client.get("/imports/"), 'title="Import customs declaration"')
 
     def test_domestic_never_keeps_a_customs_doc(self):
         e = self.sale(customs_doc="customs/x.pdf")
@@ -884,7 +884,7 @@ class PartyTests(TestCase):
         with self.assertRaises(ProtectedError):
             e.supplier.delete()
         self.assertContains(self.client.get(f"/imports/{e.pk}/"), 'fact-value fw-semibold">Seoul Music<')
-        self.assertContains(self.client.get("/imports/"), "<td>Seoul Music</td>")
+        self.assertContains(self.client.get("/imports/"), 'title="Seoul Music">Seoul Music<')
 
     def test_sale_customer_is_optional_and_logged_by_name(self):
         sale = {"date": "2026-12-01", "sale_type": "DOMESTIC", "product": self.album.pk, "quantity": 1,
@@ -950,6 +950,39 @@ class EditLockTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIsNotNone(r.context["preview"])
         self.assertContains(r, "211,000.00")  # CIF with the new FOB
+
+
+class ListTableTests(TestCase):
+    """Entry lists: amounts are THB (a foreign currency is a tag, not a column) and a totals row sums the rows shown."""
+
+    def setUp(self):
+        self.album = make_album()
+        self.client.cookies["django_language"] = "en"
+        for no, day, cur, rate in [("A", 1, "THB", 1), ("B", 2, "KRW", "0.025"), ("C", 40, "THB", 1)]:
+            ImportEntry.objects.create(date=datetime.date(2026, 11, 30) + datetime.timedelta(days=day), invoice_no=no,
+                                       supplier=sup("Seoul Music"), product=self.album, currency=cur,
+                                       exchange_rate=rate, fob=100_000, freight=10_000, insurance=1_000)
+
+    def test_currency_is_a_tag_and_amounts_say_thb(self):
+        r = self.client.get("/imports/?month=2026-12")
+        self.assertContains(r, "All amounts are in THB.")
+        self.assertNotContains(r, "Cur.")
+        self.assertContains(r, 'fw-normal">KRW</span>', count=1)  # only the KRW entry carries a tag
+        self.assertContains(r, "01/12/2026")
+
+    def test_totals_follow_the_filter(self):
+        r = self.client.get("/imports/?month=2026-12")
+        self.assertEqual(r.context["totals"]["n"], 2)
+        self.assertEqual(r.context["totals"]["cif"], D("111000") + D("2775"))  # 111,000 KRW x 0.025
+        self.assertContains(r, "Total of 2 entries")
+        self.assertContains(r, "113,775.00")
+        self.assertNotContains(self.client.get("/imports/?q=zzz"), "<tfoot>")
+
+    def test_sales_list_has_totals(self):
+        SaleEntry.objects.create(date=datetime.date(2026, 12, 1), product=self.album, amount=1000, customer=cust("Shop"))
+        r = self.client.get("/sales/")
+        self.assertContains(r, "Total of 1 entry")
+        self.assertContains(r, "1,070.00")
 
 
 class BugSweepTests(TestCase):

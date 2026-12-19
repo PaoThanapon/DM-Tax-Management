@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 03:34+0700\n"
+"POT-Creation-Date: 2026-12-20 03:39+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -305,6 +305,13 @@ msgstr "ประวัติการแก้ไข (Change log)"
 msgid "entry changes"
 msgstr "ประวัติการแก้ไข (Change log)"
 
+msgid "Invoice"
+msgstr "Invoice"
+
+msgctxt "short"
+msgid "Customs doc"
+msgstr "ใบขน"
+
 msgid "Add supplier"
 msgstr "เพิ่ม Supplier"
 
@@ -509,41 +516,47 @@ msgstr "กรอกยอดตาม Currency ใน Invoice · Import duty %%
 msgid "Preview (not saved)"
 msgstr "Preview (ยังไม่บันทึก)"
 
+msgid "All amounts are in THB. Entries bought in another currency show it next to the invoice no."
+msgstr "ยอดเงินทุกช่องเป็นบาท (THB) · รายการที่ซื้อเป็นสกุลเงินอื่นมีป้ายสกุลเงินข้างเลข invoice"
+
+msgctxt "list header"
 msgid "Date"
-msgstr "Date"
+msgstr "วันที่"
 
-msgid "Invoice"
-msgstr "Invoice"
+msgctxt "list header"
+msgid "Invoice · Supplier"
+msgstr "Invoice · Supplier"
 
-msgid "Supplier"
-msgstr "Supplier"
-
+msgctxt "list header"
 msgid "Product"
-msgstr "Product"
+msgstr "สินค้า"
 
-msgid "Cur."
-msgstr "Cur."
-
+msgctxt "list header"
 msgid "Duty"
-msgstr "Duty"
+msgstr "อากร"
 
+msgctxt "list header"
 msgid "Total tax"
-msgstr "Total tax"
+msgstr "ภาษีรวม"
 
+msgctxt "list header"
 msgid "Landed cost"
 msgstr "Landed cost"
 
+msgctxt "list header"
 msgid "Docs"
 msgstr "เอกสาร"
-
-msgid "Import customs doc"
-msgstr "ใบขนขาเข้า"
 
 msgid "No matching entries."
 msgstr "ไม่พบรายการ"
 
 msgid "No imports yet."
 msgstr "ยังไม่มีรายการ Import"
+
+#, python-format
+msgid "Total of %(n)s entry"
+msgid_plural "Total of %(n)s entries"
+msgstr[0] "รวม %(n)s รายการ"
 
 #, python-format
 msgid "Sale %(no)s"
@@ -604,17 +617,24 @@ msgstr "ระบบออกเลข invoice (K-INV-00001, K-INV-00002, …) �
 msgid "New sale"
 msgstr "New sale"
 
+msgid "All amounts are in THB. Entries sold in another currency show it next to the invoice no."
+msgstr "ยอดเงินทุกช่องเป็นบาท (THB) · รายการที่ขายเป็นสกุลเงินอื่นมีป้ายสกุลเงินข้างเลข invoice"
+
+msgctxt "list header"
+msgid "Invoice · Customer"
+msgstr "Invoice · ลูกค้า"
+
+msgctxt "list header"
 msgid "Type"
-msgstr "Type"
+msgstr "ประเภท"
 
-msgid "Customer"
-msgstr "Customer"
-
+msgctxt "list header"
 msgid "Amount"
-msgstr "Amount"
+msgstr "ยอดขาย"
 
-msgid "Export customs doc"
-msgstr "ใบขนขาออก"
+msgctxt "list header"
+msgid "Total"
+msgstr "ยอดรวม"
 
 #, python-format
 msgid "No export customs declaration yet: needed as evidence for VAT 0%%"
@@ -635,6 +655,9 @@ msgstr "Download CSV"
 #, python-format
 msgid "Import tax paid (%(n)s imports)"
 msgstr "Import tax ที่จ่าย (%(n)s รายการ)"
+
+msgid "Duty"
+msgstr "Duty"
 
 #, python-format
 msgid "Sales (%(d)s domestic · %(x)s export)"
@@ -773,6 +796,18 @@ msgstr "อัตรานี้มีรายการใช้อยู่แ
 
 msgid "Save anyway"
 msgstr "บันทึกต่อ"
+
+#~ msgid "Supplier"
+#~ msgstr "Supplier"
+
+#~ msgid "Cur."
+#~ msgstr "Cur."
+
+#~ msgid "Customer"
+#~ msgstr "Customer"
+
+#~ msgid "Export customs doc"
+#~ msgstr "ใบขนขาออก"
 
 #~ msgid "Qty"
 #~ msgstr "จำนวน"

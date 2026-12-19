@@ -1,0 +1,3 @@
+{% load i18n %}{# The attachments of a list row as short tags in one line; hovering gives the full name. #}
+{% if e.invoice_file %}<span class="badge text-bg-light border fw-normal" title="{% translate 'Invoice' %}">{% translate "Invoice" %}</span>{% endif %}
+{% if e.customs_doc %}<span class="badge text-bg-light border fw-normal" title="{{ customs_label|capfirst }}">{% translate "Customs doc" context "short" %}</span>{% endif %}

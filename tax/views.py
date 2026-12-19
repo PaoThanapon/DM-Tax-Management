@@ -4,6 +4,7 @@ import uuid
 
 from django.contrib import messages
 from django.db import IntegrityError, transaction
+from django.db.models import Count, Sum
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
@@ -70,8 +71,10 @@ def entry_list(request, kind):
     if q:
         entries = entries.filter(invoice_no__icontains=q)
     mode = "day" if start or end else "month" if month else ""
+    money = ["cif", "duty", "vat", "total_tax", "landed_cost"] if kind == "import" else ["amount_thb", "vat", "total"]
+    totals = entries.aggregate(n=Count("pk"), **{f: Sum(f) for f in money})  # the rows shown, after the filters
     return render(request, f"tax/{kind}_list.html", {"entries": entries, "month": month, "start": start,
-                                                      "end": end, "q": q, "mode": mode,
+                                                      "end": end, "q": q, "mode": mode, "totals": totals,
                                                       "filtered": bool(mode or q)})
 
 

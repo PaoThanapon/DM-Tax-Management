@@ -6,22 +6,31 @@
   <a href="{% url 'sale_create' %}" class="btn btn-primary">+ {% translate "New sale" %}</a>
 </div>
 {% include "tax/_month_filter.html" %}
-<table class="table table-sm table-hover bg-white">
-  <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Invoice" %}</th><th>{% translate "Type" %}</th><th>{% translate "Customer" %}</th><th>{% translate "Product" %}</th><th>{% translate "Cur." %}</th><th class="num">{% translate "Amount" %}</th><th class="num">VAT %</th><th class="num">VAT</th><th class="num">{% translate "Total" %}</th><th>{% translate "Docs" %}</th></tr></thead>
+<div class="table-responsive">
+<table class="table table-hover bg-white list-table caption-top">
+  <caption class="small">{% translate "All amounts are in THB. Entries sold in another currency show it next to the invoice no." %}</caption>
+  <thead><tr><th>{% translate "Date" context "list header" %}</th><th>{% translate "Invoice · Customer" context "list header" %}</th><th>{% translate "Type" context "list header" %}</th><th>{% translate "Product" context "list header" %}</th><th class="num">{% translate "Amount" context "list header" %}</th><th class="num">VAT %</th><th class="num">VAT</th><th class="num">{% translate "Total" context "list header" %}</th><th>{% translate "Docs" context "list header" %}</th></tr></thead>
   <tbody>
   {% for e in entries %}
     <tr>
-      <td>{{ e.date }}</td>
-      <td><a href="{% url 'sale_detail' e.pk %}">{{ e.invoice_no }}</a></td>
+      <td class="text-nowrap">{{ e.date|date:"d/m/Y" }}</td>
+      <td><div class="text-nowrap"><a href="{% url 'sale_detail' e.pk %}">{{ e.invoice_no }}</a>{% if e.currency != "THB" %} <span class="badge text-bg-light border fw-normal">{{ e.currency }}</span>{% endif %}</div>
+          <div class="small text-muted clip" title="{{ e.customer|default:'' }}">{{ e.customer|default:"–" }}</div></td>
       <td>{% if e.sale_type == 'EXPORT' %}<span class="badge text-bg-info">{% translate "Export" %}</span>{% else %}<span class="badge text-bg-secondary">{% translate "Domestic" %}</span>{% endif %}</td>
-      <td>{{ e.customer|default:"–" }}</td><td>{{ e.product.name }}</td><td>{{ e.currency }}</td>
+      <td><div class="clip" title="{{ e.product.name }}">{{ e.product.name }}</div></td>
       <td class="num">{{ e.amount_thb|floatformat:"2g" }}</td><td class="num">{{ e.effective_vat_rate|floatformat:"-2" }}</td>
-      <td class="num">{{ e.vat|floatformat:"2g" }}</td><td class="num">{{ e.total|floatformat:"2g" }}</td>
-      <td>{% if e.invoice_file %}<span class="badge text-bg-light border">📄 {% translate "Invoice" %}</span> {% endif %}{% if e.customs_doc %}<span class="badge text-bg-light border">🛃 {% translate "Export customs doc" %}</span>{% elif e.missing_customs_doc %}<span class="badge text-bg-warning" title="{% translate 'No export customs declaration yet: needed as evidence for VAT 0%' %}">⚠️ {% translate "Export customs doc missing" %}</span>{% endif %}</td>
+      <td class="num">{{ e.vat|floatformat:"2g" }}</td><td class="num fw-semibold">{{ e.total|floatformat:"2g" }}</td>
+      <td class="text-nowrap">{% include "tax/_doc_icons.html" with customs_label=_("export customs declaration") %}{% if not e.customs_doc and e.missing_customs_doc %}<span class="badge text-bg-warning" title="{% translate 'No export customs declaration yet: needed as evidence for VAT 0%' %}">⚠️ {% translate "Export customs doc missing" %}</span>{% endif %}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="11" class="text-muted">{% if filtered %}{% translate "No matching entries." %}{% else %}{% translate "No sales yet." %}{% endif %}</td></tr>
+    <tr><td colspan="9" class="text-muted">{% if filtered %}{% translate "No matching entries." %}{% else %}{% translate "No sales yet." %}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
+  {% if entries %}<tfoot><tr class="fw-semibold">
+    <td colspan="4">{% blocktranslate count n=totals.n %}Total of {{ n }} entry{% plural %}Total of {{ n }} entries{% endblocktranslate %}</td>
+    <td class="num">{{ totals.amount_thb|floatformat:"2g" }}</td><td></td>
+    <td class="num">{{ totals.vat|floatformat:"2g" }}</td><td class="num">{{ totals.total|floatformat:"2g" }}</td><td></td>
+  </tr></tfoot>{% endif %}
 </table>
+</div>
 {% endblock %}
