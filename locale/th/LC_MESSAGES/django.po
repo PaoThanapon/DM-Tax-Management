@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 20:16+0700\n"
+"POT-Creation-Date: 2026-12-19 20:25+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -646,17 +646,27 @@ msgid "Back to the app"
 msgstr "กลับหน้าหลัก"
 
 #, python-format
-msgid "You are changing or deleting a rate that is already in use (%(n)s saved entries in its period)."
-msgstr "คุณกำลังแก้หรือลบอัตราที่ถูกใช้อยู่แล้ว (มีรายการที่บันทึกไว้ในช่วงของอัตรานี้ %(n)s รายการ)"
+msgid "%(n)s saved entries were already calculated with this rate."
+msgstr "มีรายการที่คำนวณภาษีด้วยอัตรานี้ไปแล้ว %(n)s รายการ"
 
-msgid "Saved entries keep their rates and numbers, even when edited later. Only an entry whose date or product is corrected looks up the rate again, and would then get this changed one."
-msgstr "รายการที่บันทึกแล้วใช้อัตราและตัวเลขเดิม แม้ถูกแก้ไขทีหลัง ยกเว้นรายการที่แก้วันที่หรือสินค้า ระบบจะหาอัตราใหม่ และจะได้อัตราที่แก้นี้"
+msgid "They keep their rate and numbers: this change does not affect them."
+msgstr "รายการเหล่านั้นใช้อัตราเดิมต่อไป ไม่ได้รับผลกระทบจากการเปลี่ยนครั้งนี้"
 
-msgid "If the rate has really changed, cancel and add a new row with the date it takes effect instead."
-msgstr "ถ้าอัตราเปลี่ยนจริง ให้กดยกเลิก แล้วเพิ่มแถวใหม่พร้อมวันที่เริ่มมีผลแทน"
+msgid "The new rate applies to entries saved from now on."
+msgstr "อัตราใหม่จะใช้กับรายการที่บันทึกหลังจากนี้"
 
-msgid "Change this rate anyway?"
-msgstr "ยืนยันจะแก้อัตรานี้ใช่ไหม?"
+#, python-format
+#~ msgid "You are changing or deleting a rate that is already in use (%(n)s saved entries in its period)."
+#~ msgstr "คุณกำลังแก้หรือลบอัตราที่ถูกใช้อยู่แล้ว (มีรายการที่บันทึกไว้ในช่วงของอัตรานี้ %(n)s รายการ)"
+
+#~ msgid "Saved entries keep their rates and numbers, even when edited later. Only an entry whose date or product is corrected looks up the rate again, and would then get this changed one."
+#~ msgstr "รายการที่บันทึกแล้วใช้อัตราและตัวเลขเดิม แม้ถูกแก้ไขทีหลัง ยกเว้นรายการที่แก้วันที่หรือสินค้า ระบบจะหาอัตราใหม่ และจะได้อัตราที่แก้นี้"
+
+#~ msgid "If the rate has really changed, cancel and add a new row with the date it takes effect instead."
+#~ msgstr "ถ้าอัตราเปลี่ยนจริง ให้กดยกเลิก แล้วเพิ่มแถวใหม่พร้อมวันที่เริ่มมีผลแทน"
+
+#~ msgid "Change this rate anyway?"
+#~ msgstr "ยืนยันจะแก้อัตรานี้ใช่ไหม?"
 
 #~ msgid "Saved entries keep their numbers. But if one of them is edited later, it is recalculated with the changed rate."
 #~ msgstr "ตัวเลขในรายการที่บันทึกไว้แล้วจะไม่เปลี่ยน แต่ถ้ามีการแก้รายการเหล่านั้นทีหลัง ระบบจะคำนวณใหม่ด้วยอัตราที่แก้นี้"

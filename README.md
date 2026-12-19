@@ -62,10 +62,9 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
   not even when that entry is edited for another reason.
 - Entries are edited in the app (`/imports/<id>/edit/`); each edit needs a reason and is stored in
   `EntryChange` with every old → new value, shown on the entry's page.
-- A saved rate row can still be edited in Settings, but the page first asks for confirmation and
-  says how many saved entries fall in that rate's period. Their stored rates stay; only an entry
-  whose date or product is corrected later would pick up the changed rate. Adding a new row is
-  the safe way.
+- A saved rate row can be edited in Settings. If entries were already calculated with it, the page
+  first shows how many (OK / Cancel) and that they are not affected: they keep their stored rate.
+  The new rate applies to entries saved from then on.
 
 ## Input rules
 

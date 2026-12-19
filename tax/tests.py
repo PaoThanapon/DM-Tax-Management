@@ -486,7 +486,8 @@ class SaleInvoiceNumberTests(TestCase):
 
 @override_settings(LANGUAGE_CODE="en")
 class RateChangeConfirmTests(TestCase):
-    """Saved rate rows can still be edited, but the page asks first and says how many entries it touches."""
+    """Saved rate rows can be edited; the page first says how many entries already used the rate
+    and that they are not affected (OK / Cancel)."""
 
     def setUp(self):
         from django.contrib.auth.models import User
@@ -500,13 +501,13 @@ class RateChangeConfirmTests(TestCase):
         r = self.client.get(f"/admin/tax/product/{self.album.pk}/change/")
         self.assertContains(r, 'data-used="1"')  # 10% row: the December 2026 import
         self.assertContains(r, 'data-used="0"')  # 20% row from 2027: nothing yet
-        self.assertContains(r, "Change this rate anyway?")
+        self.assertContains(r, "saved entries were already calculated with this rate.")
 
     def test_vat_rate_counts_imports_and_sales(self):
         SaleEntry.objects.create(date=datetime.date(2026, 12, 2), product=self.album, amount=1000)
         r = self.client.get(f"/admin/tax/vatrate/{VatRate.objects.get().pk}/change/")
         self.assertContains(r, 'data-used="2"')
-        self.assertContains(r, "Change this rate anyway?")
+        self.assertContains(r, "saved entries were already calculated with this rate.")
 
 
 class StoredRatesTests(TestCase):
