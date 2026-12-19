@@ -6,9 +6,9 @@
   <a href="{% url 'sale_create' %}" class="btn btn-primary">+ {% translate "New sale" %}</a>
 </div>
 {% include "tax/_month_filter.html" %}
+<p class="small text-muted mb-2">{% translate "All amounts are in THB. Entries sold in another currency show it next to the invoice no." %}</p>
 <div class="table-responsive">
-<table class="table table-hover bg-white list-table caption-top">
-  <caption class="small">{% translate "All amounts are in THB. Entries sold in another currency show it next to the invoice no." %}</caption>
+<table class="table table-hover bg-white list-table mb-0">
   <thead><tr><th>{% translate "Date" context "list header" %}</th><th>{% translate "Invoice · Customer" context "list header" %}</th><th>{% translate "Type" context "list header" %}</th><th>{% translate "Product" context "list header" %}</th><th class="num">{% translate "Amount" context "list header" %}</th><th class="num">VAT %</th><th class="num">VAT</th><th class="num">{% translate "Total" context "list header" %}</th><th>{% translate "Docs" context "list header" %}</th></tr></thead>
   <tbody>
   {% for e in entries %}

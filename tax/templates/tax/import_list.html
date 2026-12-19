@@ -6,9 +6,9 @@
   <a href="{% url 'import_create' %}" class="btn btn-primary">+ {% translate "New import" %}</a>
 </div>
 {% include "tax/_month_filter.html" %}
+<p class="small text-muted mb-2">{% translate "All amounts are in THB. Entries bought in another currency show it next to the invoice no." %}</p>
 <div class="table-responsive">
-<table class="table table-hover bg-white list-table caption-top">
-  <caption class="small">{% translate "All amounts are in THB. Entries bought in another currency show it next to the invoice no." %}</caption>
+<table class="table table-hover bg-white list-table mb-0">
   <thead><tr><th>{% translate "Date" context "list header" %}</th><th>{% translate "Invoice · Supplier" context "list header" %}</th><th>{% translate "Product" context "list header" %}</th><th class="num">CIF</th><th class="num">{% translate "Duty" context "list header" %}</th><th class="num">VAT</th><th class="num">{% translate "Total tax" context "list header" %}</th><th class="num">{% translate "Landed cost" context "list header" %}</th><th>{% translate "Docs" context "list header" %}</th></tr></thead>
   <tbody>
   {% for e in entries %}
