@@ -11,7 +11,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from .calc import calculate_import_tax, calculate_sale_tax, money, to_thb
+from .calc import calculate_import_invoice, calculate_sale_invoice, money, to_thb
 
 
 NOT_NEGATIVE = [MinValueValidator(0)]
@@ -141,9 +141,9 @@ class DutyRate(models.Model):
     def entry_count(self):
         """Saved imports that stored this rate (shown before the row is changed).
         Matched by value from the row's date on: a later row with the same % is counted for both."""
-        return ImportEntry.objects.filter(
-            product_id=self.product_id, date__gte=self.effective_from, duty_rate=self.rate
-        ).count()
+        return ImportHead.objects.filter(
+            lines__product_id=self.product_id, date__gte=self.effective_from, lines__duty_rate=self.rate
+        ).distinct().count()
 
 
 class VatRate(models.Model):
@@ -169,7 +169,7 @@ class VatRate(models.Model):
         """Saved imports and sales that stored this rate (matched as in DutyRate.entry_count)."""
         return sum(
             m.objects.filter(date__gte=self.effective_from, vat_rate=self.rate).count()
-            for m in (ImportEntry, SaleEntry)
+            for m in (ImportHead, SaleHead)
         )
 
 
@@ -194,17 +194,17 @@ class ExchangeRate(models.Model):
 
 
 class Entry(models.Model):
-    """Fields shared by imports and sales.
+    """Head of an invoice: fields shared by imports and sales. The products are its Detail lines.
 
-    When an entry is created, the rates in force on its date are looked up and stored with it,
-    together with the computed amounts. Later saves keep those stored rates unless the date or
-    product changes, so no change in Settings (a new row, even backdated, or an edited row) ever
-    alters a saved entry, not even when the entry is edited for another reason. Correcting the
-    date or product looks the rates up again for the new date / product."""
+    When an entry is created, the rates in force on its date are looked up and stored with it (VAT
+    here, import duty on each line), together with the computed amounts. Later saves keep those
+    stored rates unless the date changes (all lines) or a line's product changes (that line), so no
+    change in Settings (a new row, even backdated, or an edited row) ever alters a saved entry, not
+    even when it is edited for another reason.
+
+    Save an entry with its lines through save_with_lines(), which prices them and stores both."""
     date = models.DateField(_("date"))
     invoice_no = models.CharField(_("invoice no."), max_length=50)
-    product = models.ForeignKey(Product, on_delete=models.PROTECT, verbose_name=_("product"))
-    quantity = models.PositiveIntegerField(_("quantity"), default=1, validators=[MinValueValidator(1), MaxValueValidator(2_147_483_647)])
     currency = models.CharField(_("currency"), max_length=3, choices=Currency.choices, default=Currency.THB)
     exchange_rate = models.DecimalField(
         _("exchange rate (THB per 1 KRW)"), max_digits=12, decimal_places=6, default=1,
@@ -240,50 +240,92 @@ class Entry(models.Model):
             raise ValidationError({"exchange_rate": _(
                 "1 KRW is worth less than 1 THB (about 0.025). Did you enter THB→KRW (e.g. 40) instead?"
             )})
-        amount = getattr(self, self.AMOUNT_FIELD)
-        if amount and self.exchange_rate and to_thb(amount, self.exchange_rate) < Decimal("0.01"):
-            raise ValidationError({self.AMOUNT_FIELD: _("This is less than 0.01 THB after conversion.")})
         if self.date and self.rates_need_lookup():
-            self.lookup_rates()
+            self.vat_rate = VatRate.on(self.date)  # a missing VAT rate shows on the date field
 
     @classmethod
     def from_db(cls, db, field_names, values):
         entry = super().from_db(db, field_names, values)
-        entry._rate_key = entry.rate_key()
+        entry._saved_date = entry.date
         return entry
 
-    def rate_key(self):
-        """What the stored rates depend on."""
-        return (self.date, self.product_id)
+    def rates_need_lookup(self):
+        """A new entry, or its date was corrected: look the rates up again (VAT and every line's duty)."""
+        return self._state.adding or self.date != getattr(self, "_saved_date", None)
+
+    def line_list(self):
+        """The saved lines, first line first."""
+        return list(self.lines.all()) if self.pk else []
+
+    def price(self, lines):
+        """Look up rates where needed and compute every line and the invoice totals. lines: the
+        Detail rows in order, saved or not. A ValidationError names the line it is about (.line)."""
+        if not lines:
+            raise ValidationError(_("Add at least one product."))
+        relook = self.rates_need_lookup()
+        if relook:
+            self.vat_rate = VatRate.on(self.date)
+        for i, line in enumerate(lines):
+            try:
+                if relook or line.rates_need_lookup():
+                    line.lookup_rates(self.date)
+                amount = getattr(line, line.AMOUNT_FIELD)
+                if amount and self.exchange_rate and to_thb(amount, self.exchange_rate) < Decimal("0.01"):
+                    raise ValidationError({line.AMOUNT_FIELD: _("This is less than 0.01 THB after conversion.")})
+            except ValidationError as e:
+                e.line = i
+                raise
+        self.compute(lines)
+
+    def save_with_lines(self, lines, removed=(), **save_kwargs):
+        """Price, then store the head, its lines and the removal of lines taken off, all or nothing."""
+        self.price(lines)
+        with transaction.atomic():
+            self.save(**save_kwargs)
+            for line in removed:
+                line.delete()
+            for line in lines:
+                line.head = self
+                line.save()
+        self._saved_date = self.date
+        return self
+
+
+class Detail(models.Model):
+    """One product line of an invoice."""
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, verbose_name=_("product"))
+    quantity = models.PositiveIntegerField(_("quantity"), default=1, validators=[MinValueValidator(1), MaxValueValidator(2_147_483_647)])
+
+    class Meta:
+        abstract = True
+        ordering = ["id"]
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        line = super().from_db(db, field_names, values)
+        line._saved_product = line.product_id
+        return line
 
     def rates_need_lookup(self):
-        return self._state.adding or self.rate_key() != getattr(self, "_rate_key", None)
+        return self._state.adding or self.product_id != getattr(self, "_saved_product", None)
 
-    def lookup_rates(self):
-        self.vat_rate = VatRate.on(self.date)
-
-    def prepare(self):
-        """Rates (new entry, or date / product changed) + computed amounts. Used by save() and preview."""
-        if self.rates_need_lookup():
-            self.lookup_rates()
-        self.compute()
+    def lookup_rates(self, date):
+        pass
 
     def save(self, *args, **kwargs):
-        self.prepare()
         super().save(*args, **kwargs)
-        self._rate_key = self.rate_key()
+        self._saved_product = self.product_id
 
 
-class ImportEntry(Entry):
-    AMOUNT_FIELD = "fob"
+class ImportHead(Entry):
     supplier = models.ForeignKey(Supplier, models.PROTECT, verbose_name=_("supplier"), related_name="imports")
-    fob = money_field(_("FOB (goods price)"), validators=POSITIVE)
-    freight = money_field(_("freight"), default=0, validators=NOT_NEGATIVE)
-    insurance = money_field(_("insurance"), default=0, validators=NOT_NEGATIVE)
+    freight = money_field(_("freight"), default=0, validators=NOT_NEGATIVE,
+                          help_text=_("For the whole shipment: shared over the products by their FOB."))
+    insurance = money_field(_("insurance"), default=0, validators=NOT_NEGATIVE,
+                            help_text=_("For the whole shipment: shared over the products by their FOB."))
     customs_doc = document_field(_("import customs declaration"), "customs/%Y/%m/")
 
-    duty_rate = rate_field(_("import duty %"), editable=False)
-    # Computed in THB, stored so reports and history never depend on today's settings.
+    # Invoice totals in THB (the sums of the lines), stored so reports never depend on today's settings.
     fob_thb = computed_field(_("FOB (THB)"))
     freight_thb = computed_field(_("freight (THB)"))
     insurance_thb = computed_field(_("insurance (THB)"))
@@ -295,14 +337,15 @@ class ImportEntry(Entry):
     total_paid = computed_field(_("total paid at import"), help_text=_("CIF + duty + import VAT: cash paid out"))
 
     class Meta(Entry.Meta):
+        db_table = "tax_import_head"
         # Invoice numbers come from each supplier, so two suppliers may use the same number.
         constraints = [models.UniqueConstraint(
             "supplier", Lower("invoice_no"), name="one_invoice_no_per_supplier",
             condition=models.Q(voided_at__isnull=True),  # a voided import frees its invoice no. for the corrected one
             violation_error_message=_("This supplier already has an import with this invoice no."),
         )]
-        verbose_name = _("import entry")
-        verbose_name_plural = _("import entries")
+        verbose_name = _("import")
+        verbose_name_plural = _("imports")
 
     def validate_constraints(self, exclude=None):
         # voided_at is not on the form, and Django skips a constraint whose condition uses an excluded
@@ -312,26 +355,50 @@ class ImportEntry(Entry):
     def __str__(self):
         return f"{self.invoice_no} ({self.date})"
 
+    def compute(self, lines):
+        r = calculate_import_invoice([(l.fob, l.duty_rate) for l in lines], self.freight, self.insurance,
+                                     self.vat_rate, self.exchange_rate)
+        for line, t in zip(lines, r.lines):
+            line.fob_thb, line.freight_thb, line.insurance_thb, line.cif = t.fob, t.freight, t.insurance, t.cif
+            line.duty, line.vat, line.landed_cost = t.duty, t.vat, t.landed_cost
+        t = r.total
+        self.fob_thb, self.freight_thb, self.insurance_thb = t.fob, t.freight, t.insurance
+        self.cif, self.duty, self.vat = t.cif, t.duty, t.vat
+        self.total_tax, self.landed_cost, self.total_paid = t.total_tax, t.landed_cost, t.total_paid
+
+
+class ImportDetail(Detail):
+    AMOUNT_FIELD = "fob"
+    head = models.ForeignKey(ImportHead, models.CASCADE, related_name="lines", verbose_name=_("import"))
+    fob = money_field(_("FOB (goods price)"), validators=POSITIVE)
+    duty_rate = rate_field(_("import duty %"), editable=False)
+    # This line's share, in THB: freight and insurance are split over the lines by FOB.
+    fob_thb = computed_field(_("FOB (THB)"))
+    freight_thb = computed_field(_("freight (THB)"))
+    insurance_thb = computed_field(_("insurance (THB)"))
+    cif = computed_field(_("CIF"))
+    duty = computed_field(_("import duty"))
+    vat = computed_field(_("import VAT"))
+    landed_cost = computed_field(_("landed cost"))
+
+    class Meta(Detail.Meta):
+        db_table = "tax_import_detail"
+        verbose_name = _("import line")
+        verbose_name_plural = _("import lines")
+
+    def __str__(self):
+        return f"{self.product} × {self.quantity}"
+
     @property
     def unit_landed_cost(self):
         return money(self.landed_cost / self.quantity)
 
-    def lookup_rates(self):
-        super().lookup_rates()
+    def lookup_rates(self, date):
         if self.product_id:
-            self.duty_rate = DutyRate.on(self.product_id, self.date)
-
-    def compute(self):
-        r = calculate_import_tax(
-            self.fob, self.freight, self.insurance, self.duty_rate, self.vat_rate, self.exchange_rate
-        )
-        self.fob_thb, self.freight_thb, self.insurance_thb = r.fob, r.freight, r.insurance
-        self.cif, self.duty, self.vat = r.cif, r.duty, r.vat
-        self.total_tax, self.landed_cost, self.total_paid = r.total_tax, r.landed_cost, r.total_paid
+            self.duty_rate = DutyRate.on(self.product_id, date)
 
 
-class SaleEntry(Entry):
-    AMOUNT_FIELD = "amount"
+class SaleHead(Entry):
     class SaleType(models.TextChoices):
         DOMESTIC = "DOMESTIC", _("Domestic (Thailand)")
         EXPORT = "EXPORT", _("Export (South Korea) – VAT 0%")
@@ -339,7 +406,6 @@ class SaleEntry(Entry):
     sale_type = models.CharField(_("sale type"), max_length=10, choices=SaleType.choices, default=SaleType.DOMESTIC)
     customer = models.ForeignKey(Customer, models.PROTECT, null=True, blank=True, verbose_name=_("customer"),
                                  related_name="sales")
-    amount = money_field(_("amount"), validators=POSITIVE, help_text=_("Sale amount before VAT, in the chosen currency"))
     # Export declaration: the evidence for charging VAT 0%. Optional because it often arrives after the sale.
     customs_doc = document_field(_("export customs declaration"), "customs/%Y/%m/")
     # We issue sales invoices, so the number is ours: a running sequence shown as K-INV-00001.
@@ -351,8 +417,9 @@ class SaleEntry(Entry):
     total = computed_field(_("total"))
 
     class Meta(Entry.Meta):
-        verbose_name = _("sale entry")
-        verbose_name_plural = _("sale entries")
+        db_table = "tax_sale_head"
+        verbose_name = _("sale")
+        verbose_name_plural = _("sales")
 
     def __str__(self):
         return f"{self.invoice_no} ({self.date})"
@@ -365,7 +432,7 @@ class SaleEntry(Entry):
         # instead of both reading the same max. On PostgreSQL use a sequence or SELECT ... FOR UPDATE.
         with transaction.atomic():
             if self.invoice_seq is None:
-                self.invoice_seq = (SaleEntry.objects.aggregate(m=Max("invoice_seq"))["m"] or 0) + 1
+                self.invoice_seq = (SaleHead.objects.aggregate(m=Max("invoice_seq"))["m"] or 0) + 1
             self.invoice_no = sale_invoice_no(self.invoice_seq)
             super().save(*args, **kwargs)
 
@@ -382,13 +449,28 @@ class SaleEntry(Entry):
         """vat_rate keeps the domestic VAT of that date; exports are zero-rated."""
         return Decimal(0) if self.sale_type == self.SaleType.EXPORT else self.vat_rate
 
-    def compute(self):
+    def compute(self, lines):
         if not self.is_export:
             self.customs_doc = ""  # only exports carry an export declaration
-        r = calculate_sale_tax(
-            self.amount, self.vat_rate, self.sale_type == self.SaleType.EXPORT, self.exchange_rate
-        )
-        self.amount_thb, self.vat, self.total = r.amount, r.vat, r.total
+        r = calculate_sale_invoice([l.amount for l in lines], self.vat_rate, self.is_export, self.exchange_rate)
+        for line, thb in zip(lines, r.lines):
+            line.amount_thb = thb
+        self.amount_thb, self.vat, self.total = r.total.amount, r.total.vat, r.total.total
+
+
+class SaleDetail(Detail):
+    AMOUNT_FIELD = "amount"
+    head = models.ForeignKey(SaleHead, models.CASCADE, related_name="lines", verbose_name=_("sale"))
+    amount = money_field(_("amount"), validators=POSITIVE, help_text=_("Before VAT, in the invoice currency"))
+    amount_thb = computed_field(_("amount (THB)"))
+
+    class Meta(Detail.Meta):
+        db_table = "tax_sale_detail"
+        verbose_name = _("sale line")
+        verbose_name_plural = _("sale lines")
+
+    def __str__(self):
+        return f"{self.product} × {self.quantity}"
 
 
 def sale_invoice_no(seq):
@@ -396,7 +478,8 @@ def sale_invoice_no(seq):
     return f"K-INV-{seq:05d}"
 
 
-ENTRY_MODELS = {"import": ImportEntry, "sale": SaleEntry}
+ENTRY_MODELS = {"import": ImportHead, "sale": SaleHead}
+DETAIL_MODELS = {"import": ImportDetail, "sale": SaleDetail}
 
 
 def _as_text(field, value):
@@ -437,22 +520,29 @@ class EntryChange(models.Model):
     @property
     def rows(self):
         """changes with each field name shown as its label in the current language."""
-        meta = ENTRY_MODELS[self.entry_type]._meta
+        meta, line_meta = ENTRY_MODELS[self.entry_type]._meta, DETAIL_MODELS[self.entry_type]._meta
         out = []
         for name, old, new in self.changes:
             if name == "status":  # written by void / restore
                 status = {"active": _("active"), "voided": _("voided")}
                 out.append((_("status"), status.get(old, old), status.get(new, new)))
                 continue
+            label = None
+            if name.startswith("line:"):  # "line:2:fob": a field of the invoice's 2nd product line
+                _tag, n, name = name.split(":", 2)
+                label = _("Line %(n)s") % {"n": n}
             try:
-                field = meta.get_field(name)
+                # Fields that moved to the lines (product, fob, ...) still have a label for old history.
+                field = meta.get_field(name) if label is None and name in {f.name for f in meta.get_fields()} \
+                    else line_meta.get_field(name)
             except FieldDoesNotExist:
                 out.append((name, old or "–", new or "–"))  # label stored by an older version
                 continue
             if isinstance(field, models.DecimalField):
                 old, new = _with_commas(old), _with_commas(new)
             blank = ("", "None")  # "None": how a missing value was stored before
-            out.append((field.verbose_name, "–" if old in blank else old, "–" if new in blank else new))
+            title = f"{label} · {field.verbose_name}" if label else field.verbose_name
+            out.append((title, "–" if old in blank else old, "–" if new in blank else new))
         return out
 
     @staticmethod
@@ -466,6 +556,31 @@ class EntryChange(models.Model):
             if getattr(old, f.attname) == getattr(new, f.attname):  # Decimal("1") == Decimal("1.000000")
                 continue
             rows.append([f.name, _as_text(f, getattr(old, f.name)), _as_text(f, getattr(new, f.name))])
+        return rows
+
+    # What a line's history shows: what was typed and the duty % it got. Its computed THB amounts
+    # change whenever another line does (shared freight), so the head's totals show those instead.
+    LINE_FIELDS = ("product", "quantity", "fob", "amount", "duty_rate")
+
+    @classmethod
+    def diff_lines(cls, old_lines, new_lines):
+        """Rows for lines added, removed or changed. Lines are matched by id and numbered as on the
+        invoice (a removed line by where it was): ["line:2:fob", "1000.00", "2000.00"]."""
+        rows, old_by_id = [], {l.pk: l for l in old_lines}
+        kept = {l.pk for l in new_lines if l.pk}
+        for n, line in enumerate(old_lines, 1):
+            if line.pk not in kept:
+                rows += [[f"line:{n}:{f.name}", _as_text(f, getattr(line, f.name)), ""]
+                         for f in line._meta.concrete_fields if f.name in cls.LINE_FIELDS]
+        for n, line in enumerate(new_lines, 1):
+            before = old_by_id.get(line.pk)
+            for f in line._meta.concrete_fields:
+                if f.name not in cls.LINE_FIELDS:
+                    continue
+                if before is not None and getattr(before, f.attname) == getattr(line, f.attname):
+                    continue
+                rows.append([f"line:{n}:{f.name}", _as_text(f, getattr(before, f.name)) if before else "",
+                             _as_text(f, getattr(line, f.name))])
         return rows
 
 

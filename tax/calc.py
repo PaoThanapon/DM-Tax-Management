@@ -45,6 +45,46 @@ def calculate_import_tax(fob, freight, insurance, duty_rate, vat_rate, exchange_
     return ImportTax(fob, freight, insurance, cif, duty, vat, total_tax, cif + duty, cif + total_tax)
 
 
+def allocate(total, weights) -> list[Decimal]:
+    """Split total (THB) over the lines in proportion to weights (their FOB in THB), to the satang.
+    Each line gets its share rounded down; the satang left over go one each to the lines with the
+    largest remainders (ties: the earlier line), so the shares always add up to total exactly."""
+    total, weights = money(total), [Decimal(w) for w in weights]
+    whole = sum(weights)
+    if not whole:
+        return [Decimal(0)] * len(weights)
+    cents = int(total / CENT)
+    exact = [Decimal(cents) * w / whole for w in weights]
+    shares = [int(x) for x in exact]  # floor: every weight is positive
+    leftover = cents - sum(shares)
+    for i in sorted(range(len(weights)), key=lambda i: (-(exact[i] - shares[i]), i))[:leftover]:
+        shares[i] += 1
+    return [Decimal(c) * CENT for c in shares]
+
+
+@dataclass(frozen=True)
+class ImportInvoice:
+    lines: list[ImportTax]  # one per invoice line, in order
+    total: ImportTax        # the sums: what the invoice as a whole costs
+
+
+def calculate_import_invoice(lines, freight, insurance, vat_rate, exchange_rate=1) -> ImportInvoice:
+    """An invoice with several products. lines: [(fob, duty_rate), ...] in the invoice currency.
+
+    Freight and insurance are for the whole shipment: converted to THB, then shared over the lines
+    in proportion to each line's FOB (THB), as customs values each item at its own CIF. Each line
+    then gets duty at its own product's rate and VAT on its CIF + duty, exactly as a one-product
+    invoice is calculated; the invoice totals are the sums of the lines.
+    """
+    fobs = [to_thb(fob, exchange_rate) for fob, _ in lines]
+    freights = allocate(to_thb(freight, exchange_rate), fobs)
+    insurances = allocate(to_thb(insurance, exchange_rate), fobs)
+    out = [calculate_import_tax(fob, fr, ins, rate, vat_rate)  # already THB: rate 1
+           for fob, fr, ins, (_, rate) in zip(fobs, freights, insurances, lines)]
+    sums = [sum((getattr(r, f) for r in out), Decimal(0)) for f in ImportTax.__dataclass_fields__]
+    return ImportInvoice(out, ImportTax(*sums))
+
+
 @dataclass(frozen=True)
 class SaleTax:
     amount: Decimal
@@ -59,3 +99,16 @@ def calculate_sale_tax(amount, vat_rate, is_export, exchange_rate=1) -> SaleTax:
     rate = Decimal(0) if is_export else Decimal(vat_rate)
     vat = money(amount * rate / 100)
     return SaleTax(amount, rate, vat, amount + vat)
+
+
+@dataclass(frozen=True)
+class SaleInvoice:
+    lines: list[Decimal]  # each line's amount in THB
+    total: SaleTax
+
+
+def calculate_sale_invoice(amounts, vat_rate, is_export, exchange_rate=1) -> SaleInvoice:
+    """A sales invoice with several products: each line is converted to THB, and VAT is charged
+    once on the invoice total (as on a tax invoice), so it is never off by rounding per line."""
+    thb = [to_thb(a, exchange_rate) for a in amounts]
+    return SaleInvoice(thb, calculate_sale_tax(sum(thb, Decimal(0)), vat_rate, is_export))

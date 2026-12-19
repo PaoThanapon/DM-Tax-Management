@@ -1,4 +1,17 @@
-{% load i18n %}<table class="table table-bordered bg-white" style="max-width:640px">
+{% load i18n %}{# e: the import head; lines: its product lines (saved, or the preview's) #}
+<div class="table-responsive" style="max-width:1100px">
+<table class="table table-sm bg-white mb-0 lines-table">
+  <thead><tr><th>#</th><th>{% translate "Product" context "list header" %}</th><th class="num">{% translate "Qty" %}</th><th class="num">FOB</th><th class="num">{% translate "Freight" context "list header" %}</th><th class="num">{% translate "Insurance" context "list header" %}</th><th class="num">CIF</th><th class="num">{% translate "Duty %" context "list header" %}</th><th class="num">{% translate "Duty" context "list header" %}</th><th class="num">VAT</th><th class="num">{% translate "Landed cost" context "list header" %}</th><th class="num">{% translate "Per unit" %}</th></tr></thead>
+  <tbody>{% for l in lines %}
+    <tr><td class="text-muted">{{ forloop.counter }}</td><td class="text-nowrap">{{ l.product }}</td><td class="num">{{ l.quantity|floatformat:"0g" }}</td>
+      <td class="num">{{ l.fob_thb|floatformat:"2g" }}</td><td class="num">{{ l.freight_thb|floatformat:"2g" }}</td><td class="num">{{ l.insurance_thb|floatformat:"2g" }}</td>
+      <td class="num">{{ l.cif|floatformat:"2g" }}</td><td class="num">{{ l.duty_rate|floatformat:"-2" }}</td><td class="num">{{ l.duty|floatformat:"2g" }}</td>
+      <td class="num">{{ l.vat|floatformat:"2g" }}</td><td class="num">{{ l.landed_cost|floatformat:"2g" }}</td><td class="num">{{ l.unit_landed_cost|floatformat:"2g" }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+<p class="small text-muted mt-1">{% translate "Freight and insurance are for the whole shipment, shared over the products by their FOB. Each product pays duty at its own rate." %}</p>
+<table class="table table-bordered bg-white" style="max-width:640px">
   <tbody>
     {% if e.currency != "THB" %}
     <tr class="table-light"><td colspan="2">{% blocktranslate with cur=e.currency rate=e.exchange_rate %}Converted from {{ cur }} at {{ rate }} THB per 1 {{ cur }}{% endblocktranslate %}</td></tr>
@@ -7,17 +20,18 @@
     <tr><td>{% translate "Freight" %}</td><td class="num">{{ e.freight_thb|floatformat:"2g" }}</td></tr>
     <tr><td>{% translate "Insurance" %}</td><td class="num">{{ e.insurance_thb|floatformat:"2g" }}</td></tr>
     <tr class="table-light"><th>{% translate "Customs value (CIF) = FOB + freight + insurance" %}</th><th class="num">{{ e.cif|floatformat:"2g" }}</th></tr>
-    {% with d=e.duty_rate|floatformat:"-2" v=e.vat_rate|floatformat:"-2" %}
+    {% with v=e.vat_rate|floatformat:"-2" %}
+    {% if lines|length == 1 %}{% with d=lines.0.duty_rate|floatformat:"-2" %}
     <tr><td>{% blocktranslate %}Import duty {{ d }}% = CIF × {{ d }}%{% endblocktranslate %}</td><td class="num">{{ e.duty|floatformat:"2g" }}</td></tr>
+    {% endwith %}{% else %}
+    <tr><td>{% translate "Import duty (each product at its own rate)" %}</td><td class="num">{{ e.duty|floatformat:"2g" }}</td></tr>
+    {% endif %}
     <tr><td>{% blocktranslate %}Import VAT {{ v }}% = (CIF + duty) × {{ v }}%{% endblocktranslate %}</td><td class="num">{{ e.vat|floatformat:"2g" }}</td></tr>
     {% endwith %}
     <tr class="table-warning"><th>{% translate "Total import tax" %}</th><th class="num">{{ e.total_tax|floatformat:"2g" }}</th></tr>
     <tr class="table-light"><th colspan="2">{% translate "What it means for the business" %}</th></tr>
     <tr><td>{% translate "Total paid at import (CIF + duty + VAT)" %}<div class="small text-muted">{% translate "Cash needed to get the goods out of customs" %}</div></td><td class="num">{{ e.total_paid|floatformat:"2g" }}</td></tr>
     <tr class="table-success"><th>{% translate "Landed cost (CIF + duty)" %}<div class="small fw-normal text-muted">{% translate "Real cost of the goods: import VAT is reclaimed as input VAT" %}</div></th><th class="num">{{ e.landed_cost|floatformat:"2g" }}</th></tr>
-    {% if e.quantity > 1 %}
-    <tr><td>{% blocktranslate with q=e.quantity|floatformat:"0g" %}Landed cost per unit ({{ q }} units){% endblocktranslate %}</td><td class="num">{{ e.unit_landed_cost|floatformat:"2g" }}</td></tr>
-    {% endif %}
   </tbody>
 </table>
 <p class="small text-muted">{% translate "All amounts in THB." %}</p>

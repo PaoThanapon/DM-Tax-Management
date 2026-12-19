@@ -52,7 +52,7 @@
 <p class="small text-muted">{% translate "All amounts in THB. The CSV also lists every entry of the month with the rates it was recorded at." %}</p>
 
 <h2 class="h5 mt-4">{% translate "Imports this month" %}</h2>
-<ul>{% for e in imports %}<li><a href="{% url 'import_detail' e.pk %}">{{ e.date }} · {{ e.invoice_no }}</a> — {{ e.product.name }} — {% translate "tax" %} {{ e.total_tax|floatformat:"2g" }}</li>{% empty %}<li class="text-muted">{% translate "None" %}</li>{% endfor %}</ul>
+<ul>{% for e in imports %}<li><a href="{% url 'import_detail' e.pk %}">{{ e.date }} · {{ e.invoice_no }}</a> — {% for l in e.lines.all %}{{ l.product.name }}{% if not forloop.last %}, {% endif %}{% endfor %} — {% translate "tax" %} {{ e.total_tax|floatformat:"2g" }}</li>{% empty %}<li class="text-muted">{% translate "None" %}</li>{% endfor %}</ul>
 <h2 class="h5">{% translate "Sales this month" %}</h2>
 <ul>{% for e in sales %}<li><a href="{% url 'sale_detail' e.pk %}">{{ e.date }} · {{ e.invoice_no }}</a> — {{ e.get_sale_type_display }} — {{ e.amount_thb|floatformat:"2g" }} + VAT {{ e.vat|floatformat:"2g" }}</li>{% empty %}<li class="text-muted">{% translate "None" %}</li>{% endfor %}</ul>
 {% endblock %}

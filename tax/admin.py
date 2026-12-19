@@ -5,7 +5,8 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group, User
 from django.utils.translation import gettext_lazy as _, gettext_noop
 
-from .models import Customer, DutyRate, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, Supplier, VatRate
+from .models import (Customer, DutyRate, EntryChange, ExchangeRate, ImportDetail, ImportHead, Product, SaleDetail,
+                     SaleHead, Supplier, VatRate)
 
 admin.site.site_header = _("Tax Management – Settings")
 admin.site.site_title = "Tax"
@@ -99,22 +100,53 @@ class PartyAdmin(SettingsAdmin):
     search_fields = ["name"]
 
 
+class LineInline(admin.TabularInline):
+    """An invoice's product lines, shown on its (read-only) page."""
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+class ImportLineInline(LineInline):
+    model = ImportDetail
+    fields = readonly_fields = ["product", "quantity", "fob", "duty_rate", "fob_thb", "freight_thb", "insurance_thb", "cif", "duty", "vat", "landed_cost"]
+
+
+class SaleLineInline(LineInline):
+    model = SaleDetail
+    fields = readonly_fields = ["product", "quantity", "amount", "amount_thb"]
+
+
 class EntryAdmin(ReadOnlyAdmin):
     date_hierarchy = "date"
     list_filter = ["currency", ("voided_at", admin.EmptyFieldListFilter)]
-    search_fields = ["invoice_no", "product__name", "product__sku"]
+    search_fields = ["invoice_no", "lines__product__name", "lines__product__sku"]
+
+    @admin.display(description=_("products"))
+    def products(self, obj):
+        return ", ".join(line.product.sku for line in obj.lines.all())
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("lines__product")
 
 
-@admin.register(ImportEntry)
-class ImportEntryAdmin(EntryAdmin):
+@admin.register(ImportHead)
+class ImportHeadAdmin(EntryAdmin):
     search_fields = EntryAdmin.search_fields + ["supplier__name"]
-    list_display = ["date", "invoice_no", "supplier", "product", "currency", "cif", "duty", "vat", "total_tax", "landed_cost", "total_paid", "voided_at"]
+    list_display = ["date", "invoice_no", "supplier", "products", "currency", "cif", "duty", "vat", "total_tax", "landed_cost", "total_paid", "voided_at"]
+    inlines = [ImportLineInline]
 
 
-@admin.register(SaleEntry)
-class SaleEntryAdmin(EntryAdmin):
+@admin.register(SaleHead)
+class SaleHeadAdmin(EntryAdmin):
     search_fields = EntryAdmin.search_fields + ["customer__name"]
-    list_display = ["date", "invoice_no", "sale_type", "customer", "product", "currency", "amount_thb", "vat", "total", "voided_at"]
+    list_display = ["date", "invoice_no", "sale_type", "customer", "products", "currency", "amount_thb", "vat", "total", "voided_at"]
+    inlines = [SaleLineInline]
     list_filter = ["sale_type", "currency", ("voided_at", admin.EmptyFieldListFilter)]
 
 

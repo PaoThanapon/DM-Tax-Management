@@ -7,10 +7,9 @@
 <div class="facts">
   {% translate "customer" as l %}{% include "tax/_fact.html" with label=l value=e.customer|default:"–" strong=True %}
   {% translate "date" as l %}{% include "tax/_fact.html" with label=l value=e.date %}
-  {% translate "product" as l %}{% include "tax/_fact.html" with label=l value=e.product %}
-  {% translate "quantity" as l %}{% include "tax/_fact.html" with label=l value=e.quantity|floatformat:"0g" %}
+  {% translate "products" as l %}{% include "tax/_fact.html" with label=l value=e.lines.all|length %}
 </div>
-{% include "tax/_sale_breakdown.html" %}
+{% include "tax/_sale_breakdown.html" with lines=e.lines.all %}
 <p class="small text-muted">{% blocktranslate with date=e.date vat=e.vat_rate %}VAT rate in force on {{ date }} (stored with this entry): {{ vat }}%.{% endblocktranslate %}{% if e.sale_type == "EXPORT" %} {% translate "Exports are charged 0%." %}{% endif %} {% blocktranslate with created=e.created_at %}Recorded {{ created }}.{% endblocktranslate %}</p>
 <p>{% translate "Invoice:" %} {% if e.invoice_file %}<a href="{{ e.invoice_file.url }}">{{ e.invoice_file.name }}</a>{% else %}<span class="text-muted">{% translate "none" %}</span>{% endif %}</p>
 {% if e.is_export %}

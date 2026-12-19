@@ -5,7 +5,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
-from .models import ImportEntry, SaleEntry
+from .models import ImportDetail, ImportHead, SaleDetail, SaleHead
 
 
 class EntryForm(forms.ModelForm):
@@ -64,33 +64,25 @@ class CountField(forms.IntegerField):
         return super().to_python(plain_number(self, value))
 
 
-SAME_CURRENCY = _("FOB, freight and insurance use the same currency and rate; all three are converted to THB.")
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 NOTE = forms.Textarea(attrs={"rows": 2})
 
 
-class ImportEntryForm(EntryForm):
+class ImportHeadForm(EntryForm):
     class Meta:
-        model = ImportEntry
-        fields = [
-            "date", "invoice_no", "supplier", "product", "quantity", "currency", "exchange_rate",
-            "fob", "freight", "insurance", "invoice_file", "customs_doc", "note",
-        ]
+        model = ImportHead
+        fields = ["date", "invoice_no", "supplier", "currency", "exchange_rate", "freight", "insurance",
+                  "invoice_file", "customs_doc", "note"]
         widgets = {"date": DATE, "note": NOTE}
-        field_classes = {"quantity": CountField, "fob": MoneyField, "freight": MoneyField, "insurance": MoneyField}
-        help_texts = {"fob": SAME_CURRENCY}
+        field_classes = {"freight": MoneyField, "insurance": MoneyField}
 
 
-class SaleEntryForm(EntryForm):
+class SaleHeadForm(EntryForm):
     class Meta:
-        model = SaleEntry
-        fields = [
-            # invoice_no is not here: SaleEntry.save() assigns K-INV-xxxxx
-            "date", "sale_type", "customer", "product", "quantity",
-            "currency", "exchange_rate", "amount", "invoice_file", "customs_doc", "note",
-        ]
+        model = SaleHead
+        # invoice_no is not here: SaleHead.save() assigns K-INV-xxxxx
+        fields = ["date", "sale_type", "customer", "currency", "exchange_rate", "invoice_file", "customs_doc", "note"]
         widgets = {"date": DATE, "note": NOTE}
-        field_classes = {"quantity": CountField, "amount": MoneyField}
 
 
 class EditMixin(forms.Form):
@@ -100,9 +92,50 @@ class EditMixin(forms.Form):
     )
 
 
-class ImportEditForm(ImportEntryForm, EditMixin):
+class ImportEditForm(ImportHeadForm, EditMixin):
     pass
 
 
-class SaleEditForm(SaleEntryForm, EditMixin):
+class SaleEditForm(SaleHeadForm, EditMixin):
     pass
+
+
+class LineForm(EntryForm):
+    """One product line. A line left as the page shows it (nothing typed) is skipped, not an error."""
+
+
+class ImportLineForm(LineForm):
+    class Meta:
+        model = ImportDetail
+        fields = ["product", "quantity", "fob"]
+        field_classes = {"quantity": CountField, "fob": MoneyField}
+
+
+class SaleLineForm(LineForm):
+    class Meta:
+        model = SaleDetail
+        fields = ["product", "quantity", "amount"]
+        field_classes = {"quantity": CountField, "amount": MoneyField}
+
+
+class LineFormSet(forms.BaseInlineFormSet):
+    default_error_messages = {
+        "too_few_forms": _("Add at least one product."),
+        "too_many_forms": _("At most %(num)d products per invoice."),
+    }
+
+    def lines(self):
+        """The lines to keep, in the order shown: not removed, and not a blank row."""
+        return [f for f in self.forms if f not in self.deleted_forms and (f.instance.pk or f.has_changed())]
+
+
+MAX_LINES = 100
+
+
+def line_formset(kind):
+    head, line, form = {"import": (ImportHead, ImportDetail, ImportLineForm),
+                        "sale": (SaleHead, SaleDetail, SaleLineForm)}[kind]
+    return forms.inlineformset_factory(
+        head, line, form=form, formset=LineFormSet, extra=0, min_num=1, validate_min=True,
+        max_num=MAX_LINES, validate_max=True, can_delete=True,
+    )

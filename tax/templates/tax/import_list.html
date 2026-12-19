@@ -16,7 +16,7 @@
       <td class="text-nowrap">{{ e.date|date:"d/m/Y" }}</td>
       <td><div class="text-nowrap"><a href="{% url 'import_detail' e.pk %}">{{ e.invoice_no }}</a>{% if e.currency != "THB" %} <span class="badge text-bg-light border fw-normal">{{ e.currency }}</span>{% endif %}{% if e.is_voided %} <span class="badge text-bg-danger">{% translate "Voided" %}</span>{% endif %}</div>
           <div class="small text-muted clip" title="{{ e.supplier }}">{{ e.supplier }}</div></td>
-      <td><div class="clip" title="{{ e.product.name }}">{{ e.product.name }}</div></td>
+      <td>{% with lines=e.lines.all %}<div class="clip" title="{% for l in lines %}{{ l.product.name }} × {{ l.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %}">{{ lines.0.product.name }}{% if lines|length > 1 %} <span class="badge text-bg-light border fw-normal">+{{ lines|length|add:"-1" }}</span>{% endif %}</div>{% endwith %}</td>
       <td class="num">{{ e.cif|floatformat:"2g" }}</td><td class="num">{{ e.duty|floatformat:"2g" }}</td>
       <td class="num">{{ e.vat|floatformat:"2g" }}</td><td class="num fw-semibold">{{ e.total_tax|floatformat:"2g" }}</td>
       <td class="num">{{ e.landed_cost|floatformat:"2g" }}</td>

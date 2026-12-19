@@ -4,16 +4,30 @@
   {% if original %}<input type="hidden" name="version" value="{{ version }}"><div class="alert alert-warning" data-lock-idle hidden>{{ idle_msg }}</div><div class="alert alert-danger" data-lock-lost hidden>{{ lock_msg }}</div>{% endif %}
   <div data-errors="__all__">{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}</div>
   <div class="row g-3">
-    {% for field in form %}
-      <div class="{% if field.name == 'note' or field.name == 'reason' %}col-12{% else %}col-md-4{% endif %}">
-        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
-        {% if field.name == "supplier" or field.name == "customer" %}
-          {% with add_url=field.name|add:"_add" %}<div class="input-group">{{ field }}<button type="button" class="btn btn-outline-secondary" data-add-party="{% url add_url %}" data-select="{{ field.id_for_label }}" data-title="{% if field.name == 'supplier' %}{% translate 'Add supplier' %}{% else %}{% translate 'Add customer' %}{% endif %}">+ {% translate "Add" %}</button></div>{% endwith %}
-        {% elif field.field.money %}<div class="input-group">{{ field }}<span class="input-group-text" data-currency-tag>{{ form.currency.value|default:"THB" }}</span></div>{% else %}{{ field }}{% endif %}
-        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-        <div data-errors="{{ field.name }}">{% for err in field.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}</div>
-      </div>
-    {% endfor %}
+    {% for field in form %}{% if field.name != "note" and field.name != "reason" %}
+      {% include "tax/_head_field.html" %}
+    {% endif %}{% endfor %}
+  </div>
+
+  {# The products on the invoice: one row each; "+ Add product" adds a row from the template below. #}
+  <h2 class="h6 mt-4 mb-2">{% translate "Products on this invoice" %}</h2>
+  {{ formset.management_form }}
+  <div data-errors="lines-__all__">{% if formset.non_form_errors %}<div class="alert alert-danger py-2">{{ formset.non_form_errors|join:" " }}</div>{% endif %}</div>
+  {% with currency=form.currency.value %}
+  <div class="table-responsive">
+  <table class="table table-sm align-top mb-0 lines-table" data-lines>
+    <thead><tr><th style="width:2.5rem">#</th>{% for field in formset.empty_form.visible_fields %}{% if field.name != "DELETE" %}<th>{{ field.label|capfirst }} <span class="text-danger">*</span></th>{% endif %}{% endfor %}<th></th></tr></thead>
+    <tbody>{% for lf in formset %}{% include "tax/_line_row.html" %}{% endfor %}</tbody>
+  </table>
+  </div>
+  <template id="line-template">{% include "tax/_line_row.html" with lf=formset.empty_form %}</template>
+  {% endwith %}
+  <button type="button" class="btn btn-sm btn-outline-primary align-self-start mt-2" data-add-line>+ {% translate "Add product" %}</button>
+
+  <div class="row g-3 mt-1">
+    {% for field in form %}{% if field.name == "note" or field.name == "reason" %}
+      {% include "tax/_head_field.html" %}
+    {% endif %}{% endfor %}
   </div>
   <div class="mt-3 d-flex gap-2">
     <button name="preview" class="btn btn-outline-primary">{% translate "Preview tax" %}</button>

@@ -18,9 +18,12 @@ python manage.py seed_demo         # optional: demo data + user admin / admin
 python manage.py runserver
 ```
 
+No demo data wanted? `python manage.py seed_admin` creates only the Settings login (admin / admin;
+`--username` / `--password` for your own).
+
 Start over at any time: `python manage.py reset_data` deletes all products, rates, entries,
-change history and attached files (asks first; users are kept, VAT 7% comes back).
-Add `--seed` to reload the demo data in the same step.
+change history and attached files (asks first; users are kept, VAT 7% comes back) and starts the
+ids from 1 again. Add `--seed` to reload the demo data in the same step.
 
 Open http://127.0.0.1:8000
 
@@ -31,6 +34,25 @@ Open http://127.0.0.1:8000
 | Imports (list / new; filter by month or a date range, search invoice no.) | `/imports/` |
 | Sales & exports (list / new; same filters) | `/sales/` |
 | Settings: products, duty %, VAT %, customs exchange rates, suppliers, customers, users (no groups or per-user permissions yet) | `/admin/` |
+
+## Invoices: head and detail
+
+An invoice can hold several products. Each entry is a **head** with one or more **detail** lines:
+
+| Model | Table | Holds |
+|---|---|---|
+| `ImportHead` | `tax_import_head` | date, supplier invoice no., supplier, currency, rate, freight, insurance, documents, invoice totals |
+| `ImportDetail` | `tax_import_detail` | product, quantity, FOB, the product's duty %, its share of freight / insurance, CIF, duty, VAT |
+| `SaleHead` | `tax_sale_head` | date, `K-INV-xxxxx`, customer, sale type, currency, rate, documents, totals |
+| `SaleDetail` | `tax_sale_detail` | product, quantity, amount |
+
+The form has a row per product ("+ Add product", × to remove). Edit, void, the lock and the change
+history work on the whole invoice; the history names the line (`Line 2 · FOB`), including lines
+added or removed. Migration 0018 turned every earlier entry into a head with one line.
+
+Ids are per table and never reused (SQLite `AUTOINCREMENT`): deleting rows leaves gaps, so links
+and history never point at the wrong row. The numbers that must run without gaps are the sales
+invoice numbers, and they do. `reset_data` starts every table from 1 again.
 
 ## How the tax is calculated
 
@@ -47,6 +69,12 @@ Total paid  = CIF + duty + import VAT (cash needed at customs)
 Sale VAT   = amount × VAT %   (export: 0%)
 ```
 
+Several products on one import: freight and insurance are for the whole shipment, so they are
+shared over the lines **in proportion to each line's FOB** (in THB), the satang left over going to
+the lines with the largest remainders so the shares add up exactly. Each line then gets its own
+CIF, duty at its own product's rate and VAT; the invoice totals are the sums of the lines. A sale
+converts each line and charges VAT once on the invoice total.
+
 Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
 → CIF 111,000 · duty 11,100 · VAT 8,547 · total 19,647
 → landed cost 122,100 · total paid 130,647.
@@ -57,7 +85,7 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
   A rate change is a new row; old rows stay.
 - A new entry looks up the rates **in force on its own date** and stores them with the computed
   THB amounts. Later saves keep the stored rates and only recompute the amounts, unless the date
-  or product is corrected; then the rates are looked up again for the new date / product. So no
+  is corrected (every line looks its duty up again) or a line's product is changed (that line). So no
   change in Settings (a new row, a backdated row or an edited row) ever alters a saved entry,
   not even when that entry is edited for another reason.
 - Entries are edited in the app (`/imports/<id>/edit/`); each edit needs a reason and is stored in

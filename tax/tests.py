@@ -1,15 +1,17 @@
 import datetime
 import os
+import re
 import threading
 from unittest.mock import patch
 from decimal import Decimal as D
 
 from django.db import connection
 from django.utils import timezone
-from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, TransactionTestCase, override_settings
 
-from .calc import calculate_import_tax, calculate_sale_tax
-from .models import Customer, DutyRate, EditLock, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, Supplier, VatRate
+from .calc import allocate, calculate_import_invoice, calculate_import_tax, calculate_sale_invoice, calculate_sale_tax
+from .models import (Customer, DutyRate, EditLock, EntryChange, ExchangeRate, ImportDetail, ImportHead, Product,
+                     SaleDetail, SaleHead, Supplier, VatRate)
 
 
 class ImportTaxTests(SimpleTestCase):
@@ -47,6 +49,58 @@ class SaleTaxTests(SimpleTestCase):
         self.assertEqual(r.total, D("1000.00"))
 
 
+LINE_FIELDS = {"import": ("product", "quantity", "fob"), "sale": ("product", "quantity", "amount")}
+
+
+def make_import(lines=None, **kw):
+    """An import saved the way the app saves it. One product can be given flat (product=, quantity=,
+    fob=), as most tests need one; lines=[ImportDetail(...), ...] for an invoice with several."""
+    flat = {k: kw.pop(k) for k in LINE_FIELDS["import"] if k in kw}
+    return ImportHead(**kw).save_with_lines(lines or [ImportDetail(**flat)])
+
+
+def make_sale(lines=None, **kw):
+    flat = {k: kw.pop(k) for k in LINE_FIELDS["sale"] if k in kw}
+    return SaleHead(**kw).save_with_lines(lines or [SaleDetail(**flat)])
+
+
+def errors(r):
+    """The page's form errors: the head form's and its product lines' (a line field by its name)."""
+    out = dict(r.context["form"].errors)
+    for f in r.context["formset"].forms:
+        out.update(f.errors)
+    return out
+
+
+def has_error(r, field, code=None):
+    return any(f.has_error(field, code) for f in [r.context["form"], *r.context["formset"].forms])
+
+
+def line(entry):
+    """The only line of a one-product entry, fresh from the database."""
+    return type(entry).objects.get(pk=entry.pk).lines.get()
+
+
+class EntryClient(Client):
+    """Most tests post an entry with one product, written flat as before invoices had lines
+    ({"product": .., "fob": ..}). This turns those fields into the form's first line (formset fields);
+    on an edit the line is the entry's saved one. Posts that already carry lines go as they are."""
+
+    def post(self, path, data=None, *args, **kwargs):
+        m = re.fullmatch(r"/(imports|sales)/(?:new|(\d+)/edit)/", path)
+        if m and data and "lines-TOTAL_FORMS" not in data:
+            kind = "import" if m[1] == "imports" else "sale"
+            data, head = dict(data), m[2]
+            first = ImportDetail if kind == "import" else SaleDetail
+            saved = first.objects.filter(head_id=head).first() if head else None
+            data.update({f"lines-0-{k}": data.pop(k) for k in LINE_FIELDS[kind] if k in data})
+            data.update({"lines-TOTAL_FORMS": "1", "lines-INITIAL_FORMS": "1" if saved else "0",
+                         "lines-MIN_NUM_FORMS": "1", "lines-MAX_NUM_FORMS": "100"})
+            if saved:
+                data["lines-0-id"] = str(saved.pk)
+        return super().post(path, data, *args, **kwargs)
+
+
 def post_edit(client, url, data, **kw):
     """Save an edit the way a browser does: open the form first, then send it back with its version."""
     version = client.get(url).context["version"]
@@ -77,8 +131,8 @@ class RateByDateTests(TestCase):
         self.change_day = datetime.date(2026, 12, 15)
 
     def make_import(self, **kw):
-        return ImportEntry.objects.create(
-            date=kw.pop("date", self.day), invoice_no=f"INV-{ImportEntry.objects.count() + 1}",
+        return make_import(
+            date=kw.pop("date", self.day), invoice_no=f"INV-{ImportHead.objects.count() + 1}",
             supplier=sup("Seoul Music"), product=kw.pop("product", self.album), fob=100_000, freight=10_000, insurance=1_000, **kw,
         )
 
@@ -96,43 +150,45 @@ class RateByDateTests(TestCase):
         self.raise_rates()
         for e in (before, after):
             e.refresh_from_db()
-            self.assertEqual((e.duty_rate, e.vat_rate, e.total_tax), (10, 7, 19647))
+            self.assertEqual((line(e).duty_rate, e.vat_rate, e.total_tax), (10, 7, 19647))
 
     def test_new_entries_use_rates_for_their_date(self):
         self.raise_rates()
-        self.assertEqual(self.make_import(date=datetime.date(2026, 12, 14)).duty_rate, 10)
+        self.assertEqual(line(self.make_import(date=datetime.date(2026, 12, 14))).duty_rate, 10)
         e = self.make_import(date=self.change_day)
-        self.assertEqual((e.duty_rate, e.vat_rate), (20, 10))
+        self.assertEqual((line(e).duty_rate, e.vat_rate), (20, 10))
 
     def test_editing_an_old_entry_keeps_the_rates_of_its_date(self):
         e = self.make_import()
         self.raise_rates()
+        e = ImportHead.objects.get(pk=e.pk)
         e.note = "fixed typo"
-        e.save()
+        e.save_with_lines(e.line_list())
         e.refresh_from_db()
-        self.assertEqual((e.duty_rate, e.vat_rate, e.total_tax), (10, 7, 19647))
+        self.assertEqual((line(e).duty_rate, e.vat_rate, e.total_tax), (10, 7, 19647))
 
     def test_correcting_the_product_uses_that_products_rate(self):
         hoodie = Product.objects.create(sku="HOD", name="Hoodie")
         DutyRate.objects.create(product=hoodie, rate=30, effective_from=datetime.date(2000, 1, 1))
-        e = self.make_import()
-        e.product = hoodie
-        e.save()
-        self.assertEqual((e.duty_rate, e.duty), (30, 33300))
+        e = ImportHead.objects.get(pk=self.make_import().pk)
+        lines = e.line_list()
+        lines[0].product = hoodie
+        e.save_with_lines(lines)
+        self.assertEqual((line(e).duty_rate, e.duty), (30, 33300))
 
     def test_correcting_the_date_uses_the_rates_of_the_new_date(self):
-        e = self.make_import()
+        e = ImportHead.objects.get(pk=self.make_import().pk)
         self.raise_rates()
         e.date = datetime.date(2026, 12, 20)
-        e.save()
-        self.assertEqual((e.duty_rate, e.vat_rate), (20, 10))
+        e.save_with_lines(e.line_list())  # every line gets the new date's duty, not only a changed one
+        self.assertEqual((line(e).duty_rate, e.vat_rate), (20, 10))
 
     def test_krw_import(self):
         e = self.make_import(currency="KRW", exchange_rate="0.025")
         self.assertEqual(e.fob_thb, 2500)
 
     def test_export_sale_is_zero_rated(self):
-        s = SaleEntry.objects.create(
+        s = make_sale(
             date=self.day, invoice_no="S-1", product=self.album, sale_type="EXPORT", amount=1000
         )
         self.assertEqual((s.vat_rate, s.effective_vat_rate, s.vat, s.total), (7, 0, 0, 1000))
@@ -154,29 +210,29 @@ class PageTests(TestCase):
         self.assertContains(r, "19,647.00")
         self.assertContains(r, "122,100.00")  # landed cost
         self.assertContains(r, "130,647.00")  # total paid
-        self.assertEqual(ImportEntry.objects.count(), 0)
+        self.assertEqual(ImportHead.objects.count(), 0)
 
     def test_save_import_redirects_to_detail(self):
         r = self.client.post("/imports/new/", {**self.form, "save": ""}, follow=True)
-        self.assertEqual(ImportEntry.objects.get().total_tax, 19647)
+        self.assertEqual(ImportHead.objects.get().total_tax, 19647)
         self.assertContains(r, "19,647.00")
 
     def test_thb_must_use_rate_1(self):
         r = self.client.post("/imports/new/", {**self.form, "exchange_rate": "2", "save": ""})
         self.assertContains(r, "Exchange rate must be 1 for THB.")
-        self.assertEqual(ImportEntry.objects.count(), 0)
+        self.assertEqual(ImportHead.objects.count(), 0)
 
     def test_krw_rate_entered_backwards_is_rejected(self):
         r = self.client.post("/imports/new/", {**self.form, "currency": "KRW", "exchange_rate": "40", "save": ""})
         self.assertContains(r, "Did you enter THB→KRW")
-        self.assertEqual(ImportEntry.objects.count(), 0)
+        self.assertEqual(ImportHead.objects.count(), 0)
 
     def test_monthly_summary_and_csv(self):
         day = datetime.date(2026, 12, 5)
-        ImportEntry.objects.create(supplier=sup("S"), date=day, invoice_no="I", product=self.album, fob=100_000, freight=10_000, insurance=1_000)
-        SaleEntry.objects.create(date=day, invoice_no="D", product=self.album, amount=200_000)
-        SaleEntry.objects.create(date=day, invoice_no="E", product=self.album, amount=50_000, sale_type="EXPORT")
-        ImportEntry.objects.create(supplier=sup("S"), date=datetime.date(2026, 11, 5), invoice_no="OLD", product=self.album, fob=1)
+        make_import(supplier=sup("S"), date=day, invoice_no="I", product=self.album, fob=100_000, freight=10_000, insurance=1_000)
+        make_sale(date=day, invoice_no="D", product=self.album, amount=200_000)
+        make_sale(date=day, invoice_no="E", product=self.album, amount=50_000, sale_type="EXPORT")
+        make_import(supplier=sup("S"), date=datetime.date(2026, 11, 5), invoice_no="OLD", product=self.album, fob=1)
 
         r = self.client.get("/summary/?month=2026-12")
         self.assertEqual(r.context["imp"]["total_tax"], 19647)
@@ -198,7 +254,7 @@ class PageTests(TestCase):
 class EditTests(TestCase):
     def setUp(self):
         self.album = make_album()
-        self.entry = ImportEntry.objects.create(
+        self.entry = make_import(
             date=datetime.date(2026, 12, 1), invoice_no="INV-1", supplier=sup("Seoul Music"), product=self.album,
             fob=100_000, freight=10_000, insurance=1_000,
         )
@@ -212,7 +268,7 @@ class EditTests(TestCase):
         r = post_edit(self.client, self.url, {**self.form, "fob": "200000", "save": ""})
         self.assertFormError(r.context["form"], "reason", "This field is required.")
         self.entry.refresh_from_db()
-        self.assertEqual(self.entry.fob, 100000)
+        self.assertEqual(line(self.entry).fob, 100000)
 
     def test_edit_recalculates_and_records_history(self):
         r = post_edit(self.client, self.url, {**self.form, "freight": "20000", "reason": "Freight bill was 20,000", "save": ""}, follow=True)
@@ -234,14 +290,14 @@ class EditTests(TestCase):
         r = self.client.post(self.url, {**self.form, "fob": "200000", "reason": "x", "preview": ""})
         self.assertContains(r, "211,000.00")
         self.entry.refresh_from_db()
-        self.assertEqual(self.entry.fob, 100000)
+        self.assertEqual(line(self.entry).fob, 100000)
         self.assertEqual(EntryChange.objects.count(), 0)
 
     def test_admin_cannot_change_entries(self):
         from django.contrib.auth.models import User
         self.client.force_login(User.objects.create_superuser("a", password="a"))
-        self.assertEqual(self.client.get(f"/admin/tax/importentry/{self.entry.pk}/change/").status_code, 200)  # view only
-        self.client.post(f"/admin/tax/importentry/{self.entry.pk}/change/", {"note": "sneaky"})
+        self.assertEqual(self.client.get(f"/admin/tax/importhead/{self.entry.pk}/change/").status_code, 200)  # view only
+        self.client.post(f"/admin/tax/importhead/{self.entry.pk}/change/", {"note": "sneaky"})
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.note, "")
 
@@ -249,7 +305,7 @@ class EditTests(TestCase):
 class LanguageTests(TestCase):
     def setUp(self):
         self.album = make_album()
-        ImportEntry.objects.create(supplier=sup("S"), date=datetime.date(2026, 12, 1), invoice_no="INV-1", product=self.album,
+        make_import(supplier=sup("S"), date=datetime.date(2026, 12, 1), invoice_no="INV-1", product=self.album,
                                    fob=100_000, freight=10_000, insurance=1_000)
 
     def test_thai_by_default(self):
@@ -277,11 +333,11 @@ class YearlySummaryTests(TestCase):
     def setUp(self):
         album = make_album()
         imp = dict(product=album, supplier=sup("S"), fob=100_000, freight=10_000, insurance=1_000)
-        ImportEntry.objects.create(date=datetime.date(2026, 1, 10), invoice_no="I1", **imp)   # VAT 8,547
-        ImportEntry.objects.create(date=datetime.date(2026, 3, 10), invoice_no="I3", **imp)   # VAT 8,547
-        SaleEntry.objects.create(date=datetime.date(2026, 3, 20), invoice_no="S3", product=album, amount=200_000)  # VAT 14,000
-        SaleEntry.objects.create(date=datetime.date(2026, 3, 21), invoice_no="E3", product=album, amount=50_000, sale_type="EXPORT")
-        ImportEntry.objects.create(date=datetime.date(2025, 12, 10), invoice_no="OLD", **imp)  # other year
+        make_import(date=datetime.date(2026, 1, 10), invoice_no="I1", **imp)   # VAT 8,547
+        make_import(date=datetime.date(2026, 3, 10), invoice_no="I3", **imp)   # VAT 8,547
+        make_sale(date=datetime.date(2026, 3, 20), invoice_no="S3", product=album, amount=200_000)  # VAT 14,000
+        make_sale(date=datetime.date(2026, 3, 21), invoice_no="E3", product=album, amount=50_000, sale_type="EXPORT")
+        make_import(date=datetime.date(2025, 12, 10), invoice_no="OLD", **imp)  # other year
 
     def test_rows_totals_and_cumulative(self):
         r = self.client.get("/summary/year/?year=2026")
@@ -353,7 +409,7 @@ class ExportCustomsDocTests(TestCase):
         self.day = datetime.date(2026, 12, 5)
 
     def sale(self, **kw):
-        return SaleEntry.objects.create(date=self.day, invoice_no=kw.pop("no", "S"), product=self.album, amount=1000, **kw)
+        return make_sale(date=self.day, invoice_no=kw.pop("no", "S"), product=self.album, amount=1000, **kw)
 
     def test_export_without_doc_is_flagged_but_allowed(self):
         e = self.sale(sale_type="EXPORT")
@@ -365,7 +421,7 @@ class ExportCustomsDocTests(TestCase):
         self.assertContains(self.client.get("/imports/new/"), "Import customs declaration")
         self.assertContains(self.client.get("/sales/new/"), "Export customs declaration")
         self.sale(sale_type="EXPORT", customs_doc="customs/x.pdf")
-        ImportEntry.objects.create(date=self.day, invoice_no="I", supplier=sup("S"), product=self.album, fob=100,
+        make_import(date=self.day, invoice_no="I", supplier=sup("S"), product=self.album, fob=100,
                                    freight=0, insurance=0, customs_doc="customs/y.pdf")
         self.assertContains(self.client.get("/sales/"), 'title="Export customs declaration"')
         self.assertContains(self.client.get("/imports/"), 'title="Import customs declaration"')
@@ -439,9 +495,30 @@ class ResetDataTests(TestCase):
             call_command("reset_data", "--seed", "--noinput", stdout=open(os.devnull, "w"))
             self.assertEqual(list(Path(media).iterdir()), [])
             call_command("reset_data", "--noinput", stdout=open(os.devnull, "w"))
-        self.assertFalse(ImportEntry.objects.exists() or SaleEntry.objects.exists() or Product.objects.exists())
+        self.assertFalse(ImportHead.objects.exists() or SaleHead.objects.exists() or Product.objects.exists())
         self.assertEqual(list(VatRate.objects.values_list("rate", flat=True)), [D("7.00")])
         self.assertTrue(User.objects.filter(username="keep").exists())
+        self.assertEqual(list(VatRate.objects.values_list("id", flat=True)), [1])  # ids start again
+
+    def test_reset_starts_ids_from_one(self):
+        from django.core.management import call_command
+        quiet = open(os.devnull, "w")
+        call_command("seed_demo", stdout=quiet)
+        call_command("reset_data", "--seed", "--noinput", stdout=quiet)
+        for model in (Supplier, Customer, Product, ImportHead, ImportDetail, SaleHead, SaleDetail):
+            ids = sorted(model.objects.values_list("id", flat=True))
+            self.assertEqual(ids, list(range(1, len(ids) + 1)), model.__name__)
+
+    def test_seed_admin_adds_only_the_login(self):
+        from django.contrib.auth.models import User
+        from django.core.management import call_command
+        quiet = open(os.devnull, "w")
+        call_command("seed_admin", stdout=quiet)
+        call_command("seed_admin", stdout=quiet)  # again: nothing changes
+        call_command("seed_admin", "--username", "boss", "--password", "s3cret-pass", stdout=quiet)
+        self.assertTrue(User.objects.get(username="admin").is_superuser)
+        self.assertTrue(User.objects.get(username="boss").check_password("s3cret-pass"))
+        self.assertFalse(Product.objects.exists() or ImportHead.objects.exists())
 
 
 @override_settings(LANGUAGE_CODE="en")
@@ -458,8 +535,8 @@ class InputValidationTests(TestCase):
 
     def assert_import_refused(self, field, **bad):
         r = self.client.post("/imports/new/", {**self.imp, **bad})
-        self.assertTrue(r.context["form"].errors.get(field), (field, bad))
-        self.assertEqual(ImportEntry.objects.count(), 0)
+        self.assertTrue(errors(r).get(field), (field, bad))
+        self.assertEqual(ImportHead.objects.count(), 0)
 
     def test_bad_import_values_are_refused(self):
         self.assert_import_refused("fob", fob="0")
@@ -475,8 +552,8 @@ class InputValidationTests(TestCase):
                 "currency": "THB", "exchange_rate": "1", "save": ""}
         for amount in ("0", "-500"):
             r = self.client.post("/sales/new/", {**sale, "amount": amount})
-            self.assertTrue(r.context["form"].errors.get("amount"))
-        self.assertEqual(SaleEntry.objects.count(), 0)
+            self.assertTrue(errors(r).get("amount"))
+        self.assertEqual(SaleHead.objects.count(), 0)
 
     def test_only_documents_and_images_up_to_10_mb_are_accepted(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
@@ -497,7 +574,7 @@ class InputValidationTests(TestCase):
         r = self.client.post("/imports/new/", {**self.imp, "invoice_no": "inv-1"})
         self.assertContains(r, "This supplier already has an import with this invoice no.")
         self.client.post("/imports/new/", {**self.imp, "supplier": sup("Hanbit Goods").pk})  # another supplier: fine
-        self.assertEqual(ImportEntry.objects.count(), 2)
+        self.assertEqual(ImportHead.objects.count(), 2)
 
 
 class SaleInvoiceNumberTests(TestCase):
@@ -505,7 +582,7 @@ class SaleInvoiceNumberTests(TestCase):
         self.album = make_album()
 
     def sale(self, **kw):
-        return SaleEntry.objects.create(date=datetime.date(2026, 12, 1), product=self.album, amount=1000, **kw)
+        return make_sale(date=datetime.date(2026, 12, 1), product=self.album, amount=1000, **kw)
 
     def test_numbers_run_in_order_and_survive_an_edit(self):
         first, second = self.sale(), self.sale()
@@ -525,9 +602,9 @@ class SaleInvoiceNumberTests(TestCase):
             "date": "2026-12-01", "sale_type": "DOMESTIC", "product": self.album.pk, "quantity": 3,
             "currency": "THB", "exchange_rate": "1", "amount": "100000", "save": "",
         })
-        s = SaleEntry.objects.get()
+        s = SaleHead.objects.get()
         self.assertRedirects(r, f"/sales/{s.pk}/")
-        self.assertEqual((s.invoice_no, s.quantity, s.vat, s.total), ("K-INV-00001", 3, 7000, 107000))
+        self.assertEqual((s.invoice_no, line(s).quantity, s.vat, s.total), ("K-INV-00001", 3, 7000, 107000))
 
     def test_a_typed_number_is_replaced(self):
         self.assertEqual(self.sale(invoice_no="whatever").invoice_no, "K-INV-00001")
@@ -541,7 +618,7 @@ class RateChangeConfirmTests(TestCase):
     def setUp(self):
         from django.contrib.auth.models import User
         self.album = make_album()
-        ImportEntry.objects.create(date=datetime.date(2026, 12, 1), invoice_no="I", supplier=sup("S"),
+        make_import(date=datetime.date(2026, 12, 1), invoice_no="I", supplier=sup("S"),
                                    product=self.album, fob=100_000)
         self.client.force_login(User.objects.create_superuser("boss", password="x"))
 
@@ -556,7 +633,7 @@ class RateChangeConfirmTests(TestCase):
         self.assertContains(r, "Save anyway")
 
     def test_vat_rate_counts_imports_and_sales(self):
-        SaleEntry.objects.create(date=datetime.date(2026, 12, 2), product=self.album, amount=1000)
+        make_sale(date=datetime.date(2026, 12, 2), product=self.album, amount=1000)
         r = self.client.get(f"/admin/tax/vatrate/{VatRate.objects.get().pk}/change/")
         self.assertContains(r, 'data-used="2"')
         self.assertContains(r, "saved entries were already calculated with this rate.")
@@ -567,20 +644,20 @@ class StoredRatesTests(TestCase):
 
     def setUp(self):
         self.album = make_album()
-        self.entry = ImportEntry.objects.create(date=datetime.date(2026, 12, 1), invoice_no="I", supplier=sup("S"),
+        self.entry = make_import(date=datetime.date(2026, 12, 1), invoice_no="I", supplier=sup("S"),
                                                 product=self.album, fob=100_000, freight=10_000, insurance=1_000)
 
     def edit_note(self):
-        e = ImportEntry.objects.get()  # fresh from the DB, as in the edit page
+        e = ImportHead.objects.get()  # fresh from the DB, as in the edit page
         e.note = "typo fixed"
         e.save()
-        return ImportEntry.objects.get()
+        return ImportHead.objects.get()
 
     def test_backdated_new_rate_does_not_touch_an_edited_entry(self):
         VatRate.objects.create(rate=10, effective_from=datetime.date(2021, 1, 1))
         DutyRate.objects.create(product=self.album, rate=30, effective_from=datetime.date(2021, 1, 1))
         e = self.edit_note()
-        self.assertEqual((e.duty_rate, e.vat_rate, e.total_tax), (10, 7, 19647))
+        self.assertEqual((line(e).duty_rate, e.vat_rate, e.total_tax), (10, 7, 19647))
 
     def test_rate_row_edited_in_place_does_not_touch_an_edited_entry(self):
         DutyRate.objects.update(rate=30)
@@ -592,10 +669,10 @@ class StoredRatesTests(TestCase):
                 "currency": "THB", "exchange_rate": "1", "fob": "100000", "freight": "20000", "insurance": "1000",
                 "reason": "freight bill", "save": ""}
         post_edit(self.client, f"/imports/{self.entry.pk}/edit/", form)
-        e = ImportEntry.objects.get()
+        e = ImportHead.objects.get()
         self.assertEqual((e.cif, e.vat_rate), (121000, 7))  # recalculated with the stored 7%
         post_edit(self.client, f"/imports/{self.entry.pk}/edit/", {**form, "date": "2026-12-02", "reason": "date"})
-        self.assertEqual(ImportEntry.objects.get().vat_rate, 10)  # date corrected: rate looked up again
+        self.assertEqual(ImportHead.objects.get().vat_rate, 10)  # date corrected: rate looked up again
 
 
 @override_settings(LANGUAGE_CODE="en")
@@ -604,13 +681,13 @@ class BugFixTests(TestCase):
         self.album = make_album()
 
     def test_huge_amounts_are_stored_and_listed(self):
-        ImportEntry.objects.create(date=datetime.date(2026, 12, 1), invoice_no="BIG", supplier=sup("S"), product=self.album,
+        make_import(date=datetime.date(2026, 12, 1), invoice_no="BIG", supplier=sup("S"), product=self.album,
                                    fob=D("999999999999.99"), freight=D("999999999999.99"), insurance=D("999999999999.99"))
         self.assertEqual(self.client.get("/imports/").status_code, 200)
-        self.assertEqual(ImportEntry.objects.get().cif, D("2999999999999.97"))
+        self.assertEqual(ImportHead.objects.get().cif, D("2999999999999.97"))
 
     def test_csv_does_not_run_typed_formulas(self):
-        SaleEntry.objects.create(date=datetime.date(2026, 12, 1), product=self.album, amount=1000,
+        make_sale(date=datetime.date(2026, 12, 1), product=self.album, amount=1000,
                                  customer=cust('=HYPERLINK("http://x")'))
         text = self.client.get("/summary/csv/?month=2026-12").content.decode("utf-8-sig")
         self.assertIn("'=HYPERLINK", text)
@@ -645,7 +722,7 @@ class ReviewFixTests(TestCase):
         from django.core.files.uploadedfile import SimpleUploadedFile
         with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
             self.client.post("/imports/new/", {**self.imp, "invoice_file": SimpleUploadedFile("scan.pdf", b"%PDF")})
-            e = ImportEntry.objects.get()
+            e = ImportHead.objects.get()
             os.remove(e.invoice_file.path)
             r = post_edit(self.client, f"/imports/{e.pk}/edit/", {**self.imp, "note": "n", "reason": "note"})
             self.assertEqual(r.status_code, 302)
@@ -655,7 +732,7 @@ class ReviewFixTests(TestCase):
         from django.core.files.uploadedfile import SimpleUploadedFile
         with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
             self.client.post("/imports/new/", {**self.imp, "invoice_file": SimpleUploadedFile("scan.pdf", b"%PDF")})
-            e = ImportEntry.objects.get()
+            e = ImportHead.objects.get()
             post_edit(self.client, f"/imports/{e.pk}/edit/", {**self.imp, "reason": "new scan",
                                                        "invoice_file": SimpleUploadedFile("scan.pdf", b"%PDF2")})
             e.refresh_from_db()
@@ -664,18 +741,18 @@ class ReviewFixTests(TestCase):
 
     def test_amount_rounding_to_zero_thb_is_refused(self):
         r = self.client.post("/imports/new/", {**self.imp, "currency": "KRW", "exchange_rate": "0.025", "fob": "0.01"})
-        self.assertTrue(r.context["form"].errors.get("fob"))
-        self.assertEqual(ImportEntry.objects.count(), 0)
+        self.assertTrue(errors(r).get("fob"))
+        self.assertEqual(ImportHead.objects.count(), 0)
 
     def test_missing_duty_rate_is_shown_on_product(self):
         bare = Product.objects.create(sku="NEW", name="No rate yet")
         r = self.client.post("/imports/new/", {**self.imp, "product": bare.pk})
-        self.assertTrue(r.context["form"].errors.get("product"))
-        self.assertFalse(r.context["form"].errors.get("date"))
+        self.assertTrue(errors(r).get("product"))
+        self.assertFalse(errors(r).get("date"))
 
     def test_rate_count_follows_the_stored_rate(self):
-        ImportEntry.objects.create(date=datetime.date(2026, 12, 1), invoice_no="A", supplier=sup("S"), product=self.album, fob=100)
-        SaleEntry.objects.create(date=datetime.date(2026, 12, 1), product=self.album, amount=100)
+        make_import(date=datetime.date(2026, 12, 1), invoice_no="A", supplier=sup("S"), product=self.album, fob=100)
+        make_sale(date=datetime.date(2026, 12, 1), product=self.album, amount=100)
         backdated = VatRate.objects.create(rate=10, effective_from=datetime.date(2026, 12, 1))
         self.assertEqual(VatRate.objects.get(rate=7).entry_count(), 2)
         self.assertEqual(backdated.entry_count(), 0)
@@ -684,20 +761,20 @@ class ReviewFixTests(TestCase):
         self.assertEqual(new_duty.entry_count(), 0)
 
     def test_far_future_year_is_shown(self):
-        ImportEntry.objects.create(date=datetime.date(2150, 1, 5), invoice_no="F", supplier=sup("S"), product=self.album, fob=100)
+        make_import(date=datetime.date(2150, 1, 5), invoice_no="F", supplier=sup("S"), product=self.album, fob=100)
         r = self.client.get("/summary/year/?year=2150")
         self.assertEqual(r.context["year"], 2150)
         self.assertEqual(r.context["total"]["imports"], 1)
 
     def test_csv_sale_type_is_not_translated(self):
-        SaleEntry.objects.create(date=datetime.date(2026, 12, 1), product=self.album, amount=100, sale_type="EXPORT")
+        make_sale(date=datetime.date(2026, 12, 1), product=self.album, amount=100, sale_type="EXPORT")
         self.client.cookies["django_language"] = "th"
         text = self.client.get("/summary/csv/?month=2026-12").content.decode("utf-8-sig")
         self.assertIn(",EXPORT,", text)
 
     def test_quantity_above_int32_is_refused(self):
         r = self.client.post("/imports/new/", {**self.imp, "quantity": str(2**31)})
-        self.assertTrue(r.context["form"].errors.get("quantity"))
+        self.assertTrue(errors(r).get("quantity"))
 
 
 @override_settings(LANGUAGE_CODE="en")
@@ -720,7 +797,7 @@ class CustomsExchangeRateTests(TestCase):
 
     def test_edit_page_has_the_rates_too(self):
         album = make_album()
-        e = ImportEntry.objects.create(date=datetime.date(2026, 12, 2), invoice_no="I", supplier=sup("S"), product=album,
+        e = make_import(date=datetime.date(2026, 12, 2), invoice_no="I", supplier=sup("S"), product=album,
                                        currency="KRW", exchange_rate="0.0240", fob=1000)
         self.assertEqual(len(self.fx(f"/imports/{e.pk}/edit/")["rates"]), 2)
 
@@ -733,7 +810,7 @@ class CustomsExchangeRateTests(TestCase):
 
     def test_changing_a_rate_row_does_not_change_saved_entries(self):
         album = make_album()
-        e = ImportEntry.objects.create(date=datetime.date(2026, 12, 2), invoice_no="I", supplier=sup("S"), product=album,
+        e = make_import(date=datetime.date(2026, 12, 2), invoice_no="I", supplier=sup("S"), product=album,
                                        currency="KRW", exchange_rate="0.0255", fob=1_000_000)
         ExchangeRate.objects.filter(effective_from=datetime.date(2026, 12, 1)).update(import_rate="0.0300")
         e.refresh_from_db()
@@ -747,7 +824,7 @@ class ListFilterTests(TestCase):
     def setUp(self):
         album = make_album()
         for day, no in [(1, "INV-A100"), (1, "inv-b200"), (2, "INV-A300")]:
-            ImportEntry.objects.create(date=datetime.date(2026, 12, day), invoice_no=no, supplier=sup("S"), product=album,
+            make_import(date=datetime.date(2026, 12, day), invoice_no=no, supplier=sup("S"), product=album,
                                        fob=100_000, freight=0, insurance=0)
 
     def shown(self, query):
@@ -808,33 +885,33 @@ class MoneyInputTests(TestCase):
     def test_commas_are_accepted(self):
         self.assertContains(self.client.post("/imports/new/", {**self.form, "preview": ""}), "111,000.00")
         self.client.post("/imports/new/", {**self.form, "save": ""})
-        self.assertEqual(ImportEntry.objects.get().fob, 100000)
+        self.assertEqual(line(ImportHead.objects.get()).fob, 100000)
         sale = {"date": "2026-12-01", "sale_type": "DOMESTIC", "customer": cust("C").pk, "product": self.album.pk,
                 "quantity": 1, "currency": "THB", "exchange_rate": "1", "amount": "1,234.50", "save": ""}
         self.client.post("/sales/new/", sale)
-        self.assertEqual(SaleEntry.objects.get().amount, D("1234.50"))
+        self.assertEqual(line(SaleHead.objects.get()).amount, D("1234.50"))
 
     def test_bad_text_is_an_error_and_kept(self):
         r = self.client.post("/imports/new/", {**self.form, "fob": "1,0a0", "save": ""})
-        self.assertFalse(ImportEntry.objects.exists())
+        self.assertFalse(ImportHead.objects.exists())
         self.assertContains(r, "Enter a number.")
         self.assertContains(r, 'value="1,0a0"')
 
     def test_form_shows_commas_and_currency(self):
         self.client.post("/imports/new/", {**self.form, "currency": "KRW", "exchange_rate": "0.0255", "save": ""})
-        r = self.client.get(f"/imports/{ImportEntry.objects.get().pk}/edit/")
+        r = self.client.get(f"/imports/{ImportHead.objects.get().pk}/edit/")
         self.assertContains(r, 'value="100,000.00"')
         self.assertContains(r, "data-currency-tag>KRW<")
-        self.assertContains(r, "all three are converted to THB")
+        self.assertContains(r, "shared over the products by their FOB")
         self.assertContains(self.client.get("/sales/new/"), "data-currency-tag>THB<")
 
     def test_history_keeps_places_and_shows_commas(self):
         self.client.post("/imports/new/", {**self.form, "save": ""})
-        e = ImportEntry.objects.get()
+        e = ImportHead.objects.get()
         post_edit(self.client, f"/imports/{e.pk}/edit/", {**self.form, "fob": "200,000", "reason": "price fix", "save": ""})
         change = EntryChange.objects.get()
-        self.assertIn(["fob", "100000.00", "200000.00"], change.changes)  # stored like the saved value
-        self.assertIn(("FOB (goods price)", "100,000.00", "200,000.00"), change.rows)
+        self.assertIn(["line:1:fob", "100000.00", "200000.00"], change.changes)  # stored like the saved value
+        self.assertIn(("Line 1 · FOB (goods price)", "100,000.00", "200,000.00"), change.rows)
         r = self.client.get(f"/imports/{e.pk}/")
         self.assertContains(r, '<td class="text-danger">100,000.00</td><td class="text-success">200,000.00</td>')
         old = EntryChange.objects.create(entry_type="import", entry_id=e.pk, reason="old row",
@@ -844,24 +921,24 @@ class MoneyInputTests(TestCase):
 
     def test_quantity_takes_commas(self):
         self.client.post("/imports/new/", {**self.form, "quantity": "1,200", "save": ""})
-        e = ImportEntry.objects.get()
-        self.assertEqual(e.quantity, 1200)
+        e = ImportHead.objects.get()
+        self.assertEqual(line(e).quantity, 1200)
         self.assertContains(self.client.get(f"/imports/{e.pk}/"), "1,200")
-        self.assertContains(self.client.post("/imports/new/", {**self.form, "invoice_no": "INV-9", "quantity": "1,200", "preview": ""}), "(1,200 units)")
+        self.assertContains(self.client.post("/imports/new/", {**self.form, "invoice_no": "INV-9", "quantity": "1,200", "preview": ""}), '<td class="num">1,200</td>')
         r = self.client.get(f"/imports/{e.pk}/edit/")
         self.assertContains(r, 'value="1,200"')
         self.assertContains(r, 'data-money="whole"')
         r = self.client.post("/imports/new/", {**self.form, "invoice_no": "INV-2", "quantity": "0", "save": ""})
-        self.assertEqual(ImportEntry.objects.count(), 1)
+        self.assertEqual(ImportHead.objects.count(), 1)
 
     def test_preview_is_in_page_and_keeps_files(self):
         r = self.client.post("/imports/new/", {**self.form, "preview": ""})
         self.assertContains(r, '<div id="preview">')
-        self.assertContains(r, 'data-errors="fob"')
+        self.assertContains(r, 'data-errors="lines-0-fob"')
         self.assertNotContains(r, "chosen again")
-        self.assertFalse(ImportEntry.objects.exists())
+        self.assertFalse(ImportHead.objects.exists())
         r = self.client.post("/imports/new/", {**self.form, "fob": "", "preview": ""})
-        self.assertContains(r, 'data-errors="fob"><div class="text-danger small">')
+        self.assertContains(r, 'data-errors="lines-0-fob"><div class="text-danger small">')
 
 
 @override_settings(LANGUAGE_CODE="en")
@@ -908,7 +985,7 @@ class PartyTests(TestCase):
 
     def test_used_party_cannot_be_deleted_and_detail_shows_it(self):
         from django.db.models import ProtectedError
-        e = ImportEntry.objects.create(date=datetime.date(2026, 12, 1), invoice_no="I", supplier=sup("Seoul Music"),
+        e = make_import(date=datetime.date(2026, 12, 1), invoice_no="I", supplier=sup("Seoul Music"),
                                        product=self.album, fob=100)
         with self.assertRaises(ProtectedError):
             e.supplier.delete()
@@ -919,7 +996,7 @@ class PartyTests(TestCase):
         sale = {"date": "2026-12-01", "sale_type": "DOMESTIC", "product": self.album.pk, "quantity": 1,
                 "currency": "THB", "exchange_rate": "1", "amount": "1000", "save": ""}
         self.client.post("/sales/new/", sale)
-        e = SaleEntry.objects.get()
+        e = SaleHead.objects.get()
         self.assertIsNone(e.customer)
         post_edit(self.client, f"/sales/{e.pk}/edit/", {**sale, "customer": cust("Busan Pop").pk, "reason": "fix"})
         self.assertIn(["customer", "", "Busan Pop"], EntryChange.objects.get().changes)
@@ -970,7 +1047,7 @@ class EditLockTests(TestCase):
         self.assertContains(r, "Not saved: someone else is editing this entry now.")
         self.assertContains(r, 'value="999,999"')  # what was typed stays in the form
         self.entry.refresh_from_db()
-        self.assertEqual(self.entry.fob, 100000)
+        self.assertEqual(line(self.entry).fob, 100000)
         self.assertFalse(EntryChange.objects.exists())
 
     def test_stale_form_cannot_undo_a_newer_save(self):
@@ -983,7 +1060,7 @@ class EditLockTests(TestCase):
         self.assertContains(r, "Not saved: someone else saved this entry after you opened the form.")
         self.assertContains(r, 'value="1,000"')  # A's typing is kept
         self.entry.refresh_from_db()
-        self.assertEqual(self.entry.fob, 5000)
+        self.assertEqual(line(self.entry).fob, 5000)
         self.assertEqual(EntryChange.objects.count(), 1)
 
     def test_take_never_claims_a_lock_it_does_not_hold(self):
@@ -1015,7 +1092,7 @@ class ListTableTests(TestCase):
         self.album = make_album()
         self.client.cookies["django_language"] = "en"
         for no, day, cur, rate in [("A", 1, "THB", 1), ("B", 2, "KRW", "0.025"), ("C", 40, "THB", 1)]:
-            ImportEntry.objects.create(date=datetime.date(2026, 11, 30) + datetime.timedelta(days=day), invoice_no=no,
+            make_import(date=datetime.date(2026, 11, 30) + datetime.timedelta(days=day), invoice_no=no,
                                        supplier=sup("Seoul Music"), product=self.album, currency=cur,
                                        exchange_rate=rate, fob=100_000, freight=10_000, insurance=1_000)
 
@@ -1035,7 +1112,7 @@ class ListTableTests(TestCase):
         self.assertNotContains(self.client.get("/imports/?q=zzz"), "<tfoot>")
 
     def test_sales_list_has_totals(self):
-        SaleEntry.objects.create(date=datetime.date(2026, 12, 1), product=self.album, amount=1000, customer=cust("Shop"))
+        make_sale(date=datetime.date(2026, 12, 1), product=self.album, amount=1000, customer=cust("Shop"))
         r = self.client.get("/sales/")
         self.assertContains(r, "Total of 1 entry")
         self.assertContains(r, "1,070.00")
@@ -1047,9 +1124,9 @@ class VoidTests(TestCase):
     def setUp(self):
         self.album = make_album()
         self.client.cookies["django_language"] = "en"
-        self.imp = ImportEntry.objects.create(date=datetime.date(2026, 12, 1), invoice_no="INV-1", supplier=sup("Seoul Music"),
+        self.imp = make_import(date=datetime.date(2026, 12, 1), invoice_no="INV-1", supplier=sup("Seoul Music"),
                                               product=self.album, fob=100_000, freight=10_000, insurance=1_000)
-        self.sale = SaleEntry.objects.create(date=datetime.date(2026, 12, 1), product=self.album, amount=1000,
+        self.sale = make_sale(date=datetime.date(2026, 12, 1), product=self.album, amount=1000,
                                              sale_type="EXPORT", customer=cust("Shop"))
         self.base = f"/imports/{self.imp.pk}/"
 
@@ -1083,7 +1160,7 @@ class VoidTests(TestCase):
         self.sale.refresh_from_db()
         self.assertFalse(self.sale.missing_customs_doc)
         self.assertEqual(self.client.get("/summary/?month=2026-12").context["exports_missing_doc"], 0)
-        new = SaleEntry.objects.create(date=datetime.date(2026, 12, 2), product=self.album, amount=5)
+        new = make_sale(date=datetime.date(2026, 12, 2), product=self.album, amount=5)
         self.assertEqual(new.invoice_no, "K-INV-00002")  # 00001 stays with the voided sale
 
     def test_restore(self):
@@ -1099,7 +1176,7 @@ class VoidTests(TestCase):
         form = {"date": "2026-12-01", "invoice_no": "inv-1", "supplier": sup("Seoul Music").pk, "product": self.album.pk,
                 "quantity": 1, "currency": "THB", "exchange_rate": "1", "fob": "100", "freight": "0", "insurance": "0", "save": ""}
         self.client.post("/imports/new/", form)
-        self.assertEqual(ImportEntry.objects.filter(voided_at=None).count(), 1)  # the corrected entry
+        self.assertEqual(ImportHead.objects.filter(voided_at=None).count(), 1)  # the corrected entry
         r = self.void(self.base + "restore/", "oops")
         self.assertContains(r, "Cannot restore: this supplier already has another import with this invoice no.")
         self.imp.refresh_from_db()
@@ -1112,7 +1189,7 @@ class VoidTests(TestCase):
         self.void(self.base + "void/")
         from unittest import mock
         # A second click whose request read the entry before the first one saved: it still sees "active".
-        with mock.patch.object(ImportEntry, "is_voided", new_callable=mock.PropertyMock, return_value=False):
+        with mock.patch.object(ImportHead, "is_voided", new_callable=mock.PropertyMock, return_value=False):
             self.void(self.base + "void/")  # the conditional update finds nothing to change
         self.assertEqual(EntryChange.objects.count(), 1)
 
@@ -1137,17 +1214,17 @@ class BugSweepTests(TestCase):
     def test_money_takes_only_plain_numbers(self):
         for text in ["1e3", "1_000", "-5", "1.2.3", "0x10"]:
             r = self.client.post("/imports/new/", {**self.form, "fob": text, "preview": ""})
-            self.assertTrue(r.context["form"].has_error("fob", "invalid"), text)
+            self.assertTrue(has_error(r, "fob", "invalid"), text)
         r = self.client.post("/imports/new/", {**self.form, "fob": "๑๐๐,๐๐๐", "quantity": "๑,๒๐๐", "save": ""})
-        e = ImportEntry.objects.get()
-        self.assertEqual((e.fob, e.quantity), (100000, 1200))
+        e = ImportHead.objects.get()
+        self.assertEqual((line(e).fob, line(e).quantity), (100000, 1200))
 
     def test_commas_only_as_thousands(self):
         for text in ["1,50", "12,34,567", ",100"]:
             r = self.client.post("/imports/new/", {**self.form, "fob": text, "preview": ""})
-            self.assertTrue(r.context["form"].has_error("fob", "invalid"), text)
+            self.assertTrue(has_error(r, "fob", "invalid"), text)
         r = self.client.post("/imports/new/", {**self.form, "fob": "1,234,567.5", "preview": ""})
-        self.assertFalse(r.context["form"].has_error("fob"))
+        self.assertFalse(has_error(r, "fob"))
 
     def test_invisible_characters_are_dropped_from_names(self):
         sup("ab")
@@ -1190,8 +1267,12 @@ class PartyMigrationTests(TransactionTestCase):
         ex = MigrationExecutor(connection)
         ex.migrate(ex.loader.graph.leaf_nodes())
         self.assertEqual(sorted(Supplier.objects.values_list("name", flat=True)), ["Hanbit", "Seoul Music"])
-        self.assertEqual(ImportEntry.objects.get(invoice_no="2").supplier.name, "Seoul Music")
-        self.assertEqual([str(e.customer) for e in SaleEntry.objects.order_by("invoice_seq")], ["None", "Shop"])
+        self.assertEqual(ImportHead.objects.get(invoice_no="2").supplier.name, "Seoul Music")
+        self.assertEqual([str(e.customer) for e in SaleHead.objects.order_by("invoice_seq")], ["None", "Shop"])
+        # 0018: each old entry is a head with one line holding its product, quantity and amount.
+        self.assertEqual([(l.product.sku, l.quantity, l.fob, l.cif) for l in ImportDetail.objects.order_by("head__invoice_no")],
+                         [("A", 1, 1, 1)] * 3)
+        self.assertEqual(SaleDetail.objects.filter(amount=1, amount_thb=1).count(), 2)
 
     def test_merged_names_with_the_same_invoice(self):
         """'Seoul Music' and 'Seoul  Music' both had INV-1: merged, the later one becomes 'INV-1 (2)'."""
@@ -1210,8 +1291,8 @@ class PartyMigrationTests(TransactionTestCase):
         I.objects.create(invoice_no="X", supplier="   ", **row)
         ex = MigrationExecutor(connection)
         ex.migrate(ex.loader.graph.leaf_nodes())
-        self.assertEqual(sorted(ImportEntry.objects.values_list("invoice_no", flat=True)), ["INV-1", "X", "inv-1 (2)"])
-        self.assertEqual(ImportEntry.objects.get(invoice_no="X").supplier.name, "-")
+        self.assertEqual(sorted(ImportHead.objects.values_list("invoice_no", flat=True)), ["INV-1", "X", "inv-1 (2)"])
+        self.assertEqual(ImportHead.objects.get(invoice_no="X").supplier.name, "-")
 
 
 
@@ -1244,7 +1325,7 @@ class ConcurrencyTests(TransactionTestCase):
         self.client.cookies["django_language"] = "en"
 
     def entry(self):
-        return ImportEntry.objects.create(date=datetime.date(2026, 12, 1), invoice_no="A", supplier=sup("S"),
+        return make_import(date=datetime.date(2026, 12, 1), invoice_no="A", supplier=sup("S"),
                                           product=self.album, currency="THB", exchange_rate=1, fob=1000, freight=0, insurance=0)
 
     def edit_form(self, e, version, **kw):
@@ -1255,7 +1336,7 @@ class ConcurrencyTests(TransactionTestCase):
     def test_sales_saved_at_once_get_their_own_numbers(self):
         codes = at_once(6, lambda i: self.client_class().post("/sales/new/", self.sale).status_code)
         self.assertEqual(codes, [302] * 6)
-        self.assertEqual(sorted(SaleEntry.objects.values_list("invoice_seq", flat=True)), [1, 2, 3, 4, 5, 6])
+        self.assertEqual(sorted(SaleHead.objects.values_list("invoice_seq", flat=True)), [1, 2, 3, 4, 5, 6])
 
     def test_new_entry_form_sent_again_saves_once(self):
         token = self.client.get("/sales/new/").context["form_token"]
@@ -1265,7 +1346,7 @@ class ConcurrencyTests(TransactionTestCase):
         self.assertContains(r2, "This form was already saved")
         codes = at_once(4, lambda i: self.client_class().post("/sales/new/", {**self.sale, "form_token": token}).status_code)
         self.assertEqual(codes, [302] * 4)
-        self.assertEqual(SaleEntry.objects.count(), 1)
+        self.assertEqual(SaleHead.objects.count(), 1)
 
     def test_edit_saved_twice_at_once_is_logged_once(self):
         e = self.entry()
@@ -1279,7 +1360,7 @@ class ConcurrencyTests(TransactionTestCase):
         self.assertEqual(sorted(at_once(2, save)), [200, 302])
         self.assertEqual(EntryChange.objects.count(), 1)
         e.refresh_from_db()
-        self.assertEqual((e.fob, e.version), (2000, 1))
+        self.assertEqual((line(e).fob, e.version), (2000, 1))
 
     def test_edit_and_void_at_once_never_undo_the_void(self):
         e = self.entry()
@@ -1312,3 +1393,167 @@ class ConcurrencyTests(TransactionTestCase):
         codes = at_once(5, lambda i: self.client_class().post("/suppliers/new/", {"name": "New Co"}).status_code)
         self.assertEqual(sorted(codes), [200] * 4 + [201])
         self.assertEqual(Supplier.objects.filter(name="New Co").count(), 1)
+
+
+
+class AllocateTests(SimpleTestCase):
+    """Freight and insurance of one shipment are shared over its products by FOB, to the satang."""
+
+    def test_shares_add_up_exactly(self):
+        for total, weights in [("100.00", [1, 1, 1]), ("0.05", [3, 3, 3, 3]), ("10000.00", ["147000", "73500", "73500"]),
+                               ("999.99", ["0.01", "5000", "1234.56"])]:
+            shares = allocate(D(total), weights)
+            self.assertEqual(sum(shares), D(total), (total, weights))
+            self.assertTrue(all(x >= 0 for x in shares))
+
+    def test_in_proportion_to_fob(self):
+        self.assertEqual(allocate(D("10000"), [60000, 40000]), [D("6000.00"), D("4000.00")])
+        self.assertEqual(allocate(D("100.00"), [1, 1, 1]), [D("33.34"), D("33.33"), D("33.33")])  # the spare satang: first line
+
+    def test_one_line_invoice_is_the_brief_example(self):
+        r = calculate_import_invoice([(100_000, 10)], 10_000, 1_000, vat_rate=7)
+        self.assertEqual((r.total.cif, r.total.duty, r.total.vat, r.total.total_tax), (111000, 11100, 8547, 19647))
+
+    def test_each_product_pays_its_own_duty(self):
+        r = calculate_import_invoice([(60_000, 10), (40_000, 30)], 10_000, 1_000, vat_rate=7)
+        a, b = r.lines
+        self.assertEqual((a.freight, a.insurance, a.cif, a.duty), (6000, 600, 66600, 6660))
+        self.assertEqual((b.freight, b.insurance, b.cif, b.duty), (4000, 400, 44400, 13320))
+        self.assertEqual(r.total.cif, 111000)
+        self.assertEqual(r.total.duty, a.duty + b.duty)
+        self.assertEqual(r.total.vat, a.vat + b.vat)
+
+    def test_sale_vat_on_the_invoice_total(self):
+        r = calculate_sale_invoice(["0.05", "0.05", "0.05"], vat_rate=7, is_export=False)
+        self.assertEqual((r.total.amount, r.total.vat), (D("0.15"), D("0.01")))  # not 3 x 0.00
+
+
+@override_settings(LANGUAGE_CODE="en")
+class MultiProductTests(TestCase):
+    """One invoice, several products: a head (ImportHead / SaleHead) with Detail lines."""
+
+    def setUp(self):
+        self.client.cookies["django_language"] = "en"
+        self.album = make_album()
+        self.hoodie = Product.objects.create(sku="HOD", name="Hoodie")
+        DutyRate.objects.create(product=self.hoodie, rate=30, effective_from=datetime.date(2000, 1, 1))
+        self.head = {"date": "2026-12-01", "invoice_no": "INV-M", "supplier": sup("S").pk, "currency": "THB",
+                     "exchange_rate": "1", "freight": "10,000", "insurance": "1,000"}
+
+    def lines(self, *rows, initial=0):
+        """Formset fields for rows of (product, quantity, fob) or dicts of extra fields."""
+        data = {"lines-TOTAL_FORMS": str(len(rows)), "lines-INITIAL_FORMS": str(initial),
+                "lines-MIN_NUM_FORMS": "1", "lines-MAX_NUM_FORMS": "100"}
+        for i, row in enumerate(rows):
+            if isinstance(row, tuple):
+                row = dict(zip(("product", "quantity", "fob"), row))
+            data.update({f"lines-{i}-{k}": v for k, v in row.items()})
+        return data
+
+    def test_import_with_two_products(self):
+        r = self.client.post("/imports/new/", {**self.head, **self.lines((self.album.pk, "10", "60,000"),
+                                                                           (self.hoodie.pk, "5", "40,000")), "save": ""})
+        e = ImportHead.objects.get()
+        self.assertRedirects(r, f"/imports/{e.pk}/")
+        a, b = e.lines.all()
+        self.assertEqual((a.duty_rate, a.freight_thb, a.cif, a.duty), (10, 6000, 66600, 6660))
+        self.assertEqual((b.duty_rate, b.freight_thb, b.cif, b.duty), (30, 4000, 44400, 13320))
+        self.assertEqual((e.cif, e.duty, e.vat), (111000, 19980, a.vat + b.vat))
+        page = self.client.get(f"/imports/{e.pk}/")
+        self.assertContains(page, "Import duty (each product at its own rate)")
+        self.assertContains(page, "Hoodie")
+        self.assertContains(self.client.get("/imports/"), "+1</span>")  # the list: first product +1 more
+
+    def test_blank_row_is_skipped_and_none_at_all_is_refused(self):
+        self.client.post("/imports/new/", {**self.head, **self.lines((self.album.pk, "1", "100,000"),
+                                                                     {"quantity": "1"}), "save": ""})
+        self.assertEqual(ImportHead.objects.get().lines.count(), 1)
+        r = self.client.post("/imports/new/", {**self.head, "invoice_no": "INV-N", **self.lines({"quantity": "1"}), "save": ""})
+        self.assertContains(r, "Add at least one product.")
+        self.assertEqual(ImportHead.objects.count(), 1)
+
+    def test_missing_duty_rate_is_shown_on_that_line(self):
+        no_rate = Product.objects.create(sku="NEW", name="New thing")
+        r = self.client.post("/imports/new/", {**self.head, **self.lines((self.album.pk, "1", "1000"),
+                                                                           (no_rate.pk, "1", "1000")), "save": ""})
+        lines = r.context["formset"].forms
+        self.assertFalse(lines[0].errors)
+        self.assertTrue(lines[1].has_error("product"))
+        self.assertFalse(ImportHead.objects.exists())
+
+    def test_edit_adds_and_removes_lines_with_history(self):
+        e = make_import(date=datetime.date(2026, 12, 1), invoice_no="INV-M", supplier=sup("S"), freight=10_000,
+                        insurance=1_000, lines=[ImportDetail(product=self.album, quantity=1, fob=100_000)])
+        first = e.lines.get()
+        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
+        data = {**self.head, "version": version, "reason": "second product was missed", "save": "",
+                **self.lines({"id": first.pk, "product": self.album.pk, "quantity": "1", "fob": "60,000"},
+                             (self.hoodie.pk, "5", "40,000"), initial=1)}
+        self.client.post(f"/imports/{e.pk}/edit/", data)
+        e.refresh_from_db()
+        self.assertEqual([l.product.sku for l in e.lines.all()], ["ALB-001", "HOD"])
+        self.assertEqual(e.lines.first().pk, first.pk)  # the saved line was updated, not replaced
+        rows = EntryChange.objects.get().rows
+        self.assertIn(("Line 1 · FOB (goods price)", "100,000.00", "60,000.00"), rows)
+        self.assertIn(("Line 2 · product", "–", "HOD – Hoodie"), rows)
+
+        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
+        second = e.lines.last()
+        data = {**self.head, "version": version, "reason": "hoodies were another shipment", "save": "",
+                **self.lines({"id": first.pk, "product": self.album.pk, "quantity": "1", "fob": "60,000"},
+                             {"id": second.pk, "product": self.hoodie.pk, "quantity": "5", "fob": "40,000", "DELETE": "on"},
+                             initial=2)}
+        self.client.post(f"/imports/{e.pk}/edit/", data)
+        e.refresh_from_db()
+        self.assertEqual(e.lines.count(), 1)
+        self.assertEqual((e.cif, e.duty), (71000, 7100))  # all freight and insurance now on the one product
+        self.assertIn(("Line 2 · product", "HOD – Hoodie", "–"), EntryChange.objects.first().rows)
+
+    def test_removing_every_line_is_refused(self):
+        e = make_import(date=datetime.date(2026, 12, 1), invoice_no="INV-M", supplier=sup("S"), product=self.album, fob=1000)
+        first = e.lines.get()
+        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
+        r = self.client.post(f"/imports/{e.pk}/edit/", {**self.head, "version": version, "reason": "x", "save": "",
+                             **self.lines({"id": first.pk, "product": self.album.pk, "quantity": "1", "fob": "1000",
+                                           "DELETE": "on"}, initial=1)})
+        self.assertContains(r, "Add at least one product.")
+        self.assertEqual(e.lines.count(), 1)
+
+    def test_preview_shows_every_line_and_saves_nothing(self):
+        r = self.client.post("/imports/new/", {**self.head, **self.lines((self.album.pk, "10", "60,000"),
+                                                                           (self.hoodie.pk, "5", "40,000")), "preview": ""})
+        self.assertContains(r, "Preview (not saved)")
+        self.assertContains(r, "66,600.00")
+        self.assertContains(r, "44,400.00")
+        self.assertFalse(ImportHead.objects.exists() or ImportDetail.objects.exists())
+
+    def test_sale_with_several_products(self):
+        data = {"date": "2026-12-01", "sale_type": "DOMESTIC", "currency": "THB", "exchange_rate": "1",
+                "lines-TOTAL_FORMS": "2", "lines-INITIAL_FORMS": "0", "lines-MIN_NUM_FORMS": "1",
+                "lines-MAX_NUM_FORMS": "100", "lines-0-product": self.album.pk, "lines-0-quantity": "2",
+                "lines-0-amount": "1,000", "lines-1-product": self.hoodie.pk, "lines-1-quantity": "1",
+                "lines-1-amount": "500", "save": ""}
+        self.client.post("/sales/new/", data)
+        s = SaleHead.objects.get()
+        self.assertEqual((s.invoice_no, s.amount_thb, s.vat, s.total), ("K-INV-00001", 1500, 105, 1605))
+        self.assertEqual([l.amount_thb for l in s.lines.all()], [1000, 500])
+
+    def test_csv_has_one_import_row_per_product(self):
+        make_import(date=datetime.date(2026, 12, 1), invoice_no="INV-M", supplier=sup("S"), freight=10_000, insurance=1_000,
+                    lines=[ImportDetail(product=self.album, quantity=10, fob=60_000),
+                           ImportDetail(product=self.hoodie, quantity=5, fob=40_000)])
+        csv_text = self.client.get("/summary/csv/?month=2026-12").content.decode()
+        self.assertIn("INV-M,S,1,Album,10", csv_text)
+        self.assertIn("INV-M,S,2,Hoodie,5", csv_text)
+
+    def test_duty_rate_usage_counts_invoices_with_that_product(self):
+        make_import(date=datetime.date(2026, 12, 1), invoice_no="INV-M", supplier=sup("S"),
+                    lines=[ImportDetail(product=self.album, fob=1), ImportDetail(product=self.album, fob=2)])
+        self.assertEqual(DutyRate.objects.get(product=self.album).entry_count(), 1)
+        self.assertEqual(DutyRate.objects.get(product=self.hoodie).entry_count(), 0)
+
+
+
+for _test in list(globals().values()):
+    if isinstance(_test, type) and issubclass(_test, SimpleTestCase):
+        _test.client_class = EntryClient

@@ -2,11 +2,11 @@
 {% block title %}{% if original %}{% blocktranslate with no=original.invoice_no %}Edit import {{ no }}{% endblocktranslate %}{% else %}{% translate "New import" %}{% endif %}{% endblock %}
 {% block content %}
 <h1 class="h3 mb-3">{% if original %}{% blocktranslate with no=original.invoice_no %}Edit import {{ no }}{% endblocktranslate %}{% else %}{% translate "New import" %}{% endif %}</h1>
-{% if original %}<div class="alert alert-warning">{% translate "The entry keeps the rates it was saved with; they are looked up again only if you change the date or product. Every changed value is saved in the change history with your reason." %}</div>{% endif %}
-<p class="text-muted">{% translate "Enter amounts in the invoice currency. Import duty % comes from the product, VAT % from the rate on the entry date; both are stored with the entry." %}</p>
+{% if original %}<div class="alert alert-warning">{% translate "The entry keeps the rates it was saved with; they are looked up again only for a changed date (all products) or a changed product. Every changed value is saved in the change history with your reason." %}</div>{% endif %}
+<p class="text-muted">{% translate "Type what the supplier invoice says, one row per product, in the invoice currency. Import duty % comes from each product, VAT % from the rate on the entry date; both are stored with the entry." %}</p>
 {% include "tax/_form.html" %}
 <div id="preview">{% if preview %}
   <h2 class="h5">{% translate "Preview (not saved)" %}</h2>
-  {% include "tax/_import_breakdown.html" with e=preview %}
+  {% include "tax/_import_breakdown.html" with e=preview lines=preview.preview_lines %}
 {% endif %}</div>
 {% endblock %}

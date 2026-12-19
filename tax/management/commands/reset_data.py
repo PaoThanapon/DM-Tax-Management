@@ -10,16 +10,22 @@ from django.apps import apps
 from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.core.management.color import no_style
+from django.db import connection, transaction
 
-from tax.models import Customer, DutyRate, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, Supplier, VatRate
+from tax.models import (Customer, DutyRate, EditLock, EntryChange, ExchangeRate, ImportDetail, ImportHead, Product,
+                        SaleDetail, SaleHead, Supplier, VatRate)
+
+# Children first: lines and entries protect their product, supplier and customer from deletion.
+TABLES = (EntryChange, EditLock, ImportDetail, SaleDetail, ImportHead, SaleHead, DutyRate, Product, VatRate,
+          ExchangeRate, Supplier, Customer)
 
 # The fresh-install VAT row comes from the data migration, so both stay the same.
 add_default_vat = importlib.import_module("tax.migrations.0002_default_vat_rate").add_default_vat
 
 
 class Command(BaseCommand):
-    help = "Delete all products, rates, entries, change history and attached files. Users are kept."
+    help = "Delete all products, rates, entries, change history and attached files; ids start again from 1. Users are kept."
 
     def add_arguments(self, parser):
         parser.add_argument("--seed", action="store_true", help="Load demo data afterwards (seed_demo).")
@@ -33,9 +39,15 @@ class Command(BaseCommand):
             raise CommandError("Reset cancelled.")
 
         with transaction.atomic():
-            # Children first: entries protect their product from deletion.
-            for model in (EntryChange, ImportEntry, SaleEntry, DutyRate, Product, VatRate, ExchangeRate, Supplier, Customer):
+            for model in TABLES:
                 model.objects.all().delete()
+            # Ids start again from 1 in every table. SQLite never reuses an id by itself (deleted
+            # rows leave gaps), which is right while the data lives; after a reset nothing points
+            # at the old ids any more.
+            with connection.cursor() as cursor:
+                for sql in connection.ops.sequence_reset_by_name_sql(
+                        no_style(), [{"table": m._meta.db_table, "column": "id"} for m in TABLES]):
+                    cursor.execute(sql)
             add_default_vat(apps, None)
 
         media = Path(settings.MEDIA_ROOT)

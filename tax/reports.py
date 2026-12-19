@@ -5,7 +5,7 @@ import datetime
 from django.db.models import Sum
 
 from .calc import money
-from .models import ImportEntry, SaleEntry
+from .models import ImportHead, SaleHead
 
 
 class SafeCsvWriter:
@@ -27,10 +27,12 @@ def _sums(qs, *fields):
 
 
 def monthly_summary(year, month):
-    imports = ImportEntry.objects.filter(date__year=year, date__month=month, voided_at=None).select_related("product", "supplier")
-    sales = SaleEntry.objects.filter(date__year=year, date__month=month, voided_at=None).select_related("product", "customer")
-    domestic = sales.filter(sale_type=SaleEntry.SaleType.DOMESTIC)
-    export = sales.filter(sale_type=SaleEntry.SaleType.EXPORT)
+    imports = (ImportHead.objects.filter(date__year=year, date__month=month, voided_at=None)
+               .select_related("supplier").prefetch_related("lines__product"))
+    sales = (SaleHead.objects.filter(date__year=year, date__month=month, voided_at=None)
+             .select_related("customer").prefetch_related("lines__product"))
+    domestic = sales.filter(sale_type=SaleHead.SaleType.DOMESTIC)
+    export = sales.filter(sale_type=SaleHead.SaleType.EXPORT)
 
     imp = _sums(imports, "cif", "duty", "vat", "total_tax", "landed_cost", "total_paid")
     dom = _sums(domestic, "amount_thb", "vat", "total")
@@ -65,28 +67,34 @@ def write_monthly_csv(out, year, month):
     w.writerow(["Net VAT payable (output - input)", s["net_vat"]])
     w.writerow([])
 
+    # One row per product line: each line has its own duty %. Freight and insurance are the line's
+    # share; the lines of an invoice add up to its totals above.
     w.writerow(["IMPORTS"])
     w.writerow([
-        "Date", "Invoice", "Supplier", "Product", "Qty", "Currency", "Exchange rate",
+        "Date", "Invoice", "Supplier", "Line", "Product", "Qty", "Currency", "Exchange rate",
         "FOB (THB)", "Freight (THB)", "Insurance (THB)", "CIF", "Duty %", "Duty",
         "VAT %", "VAT", "Total tax", "Landed cost", "Total paid",
     ])
     for e in s["imports"]:
-        w.writerow([
-            e.date, e.invoice_no, e.supplier.name, e.product.name, e.quantity, e.currency, e.exchange_rate,
-            e.fob_thb, e.freight_thb, e.insurance_thb, e.cif, e.duty_rate, e.duty,
-            e.vat_rate, e.vat, e.total_tax, e.landed_cost, e.total_paid,
-        ])
+        for n, l in enumerate(e.lines.all(), 1):
+            w.writerow([
+                e.date, e.invoice_no, e.supplier.name, n, l.product.name, l.quantity, e.currency, e.exchange_rate,
+                l.fob_thb, l.freight_thb, l.insurance_thb, l.cif, l.duty_rate, l.duty,
+                e.vat_rate, l.vat, l.duty + l.vat, l.landed_cost, l.landed_cost + l.vat,
+            ])
     w.writerow([])
 
+    # One row per invoice: VAT is charged on the invoice total, not per line.
     w.writerow(["SALES"])
     w.writerow([
-        "Date", "Invoice", "Type", "Customer", "Product", "Qty", "Currency", "Exchange rate",
+        "Date", "Invoice", "Type", "Customer", "Products", "Qty", "Currency", "Exchange rate",
         "Amount (THB)", "VAT %", "VAT", "Total",
     ])
     for e in s["sales"]:
+        lines = list(e.lines.all())
         w.writerow([
-            e.date, e.invoice_no, e.sale_type, e.customer.name if e.customer else "", e.product.name, e.quantity,
+            e.date, e.invoice_no, e.sale_type, e.customer.name if e.customer else "",
+            "; ".join(f"{l.product.name} x {l.quantity}" for l in lines), sum(l.quantity for l in lines),
             e.currency, e.exchange_rate, e.amount_thb, e.effective_vat_rate, e.vat, e.total,
         ])
 

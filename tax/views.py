@@ -12,13 +12,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
-from .forms import ImportEditForm, ImportEntryForm, SaleEditForm, SaleEntryForm
-from .models import Customer, EditLock, EntryChange, ExchangeRate, ImportEntry, SaleEntry, Supplier
+from .forms import ImportEditForm, ImportHeadForm, SaleEditForm, SaleHeadForm, line_formset
+from .models import Customer, EditLock, EntryChange, ExchangeRate, ImportHead, SaleHead, Supplier
 from .reports import monthly_summary, write_monthly_csv, write_yearly_csv, yearly_summary
 
 KINDS = {
-    "import": (ImportEntry, ImportEntryForm, ImportEditForm),
-    "sale": (SaleEntry, SaleEntryForm, SaleEditForm),
+    "import": (ImportHead, ImportHeadForm, ImportEditForm),
+    "sale": (SaleHead, SaleHeadForm, SaleEditForm),
 }
 
 
@@ -53,7 +53,7 @@ def parse_year(value):
 
 def entry_list(request, kind):
     model = KINDS[kind][0]
-    entries = model.objects.select_related("product", "supplier" if kind == "import" else "customer")
+    entries = model.objects.select_related("supplier" if kind == "import" else "customer").prefetch_related("lines__product")
     month, q = request.GET.get("month", "").strip(), request.GET.get("q", "").strip()
     start, end = (parse_day(request.GET.get(k)) for k in ("from", "to"))
     if start or end:
@@ -160,12 +160,13 @@ def entry_unlock(request, kind, pk):
 
 
 def _entry_form(request, kind, original, blocked=False):
-    """Create (original=None) or edit an entry. 'Preview' computes without saving.
-    An edit stores the reason and every changed value in EntryChange."""
+    """Create (original=None) or edit an entry: the head form plus its product lines. 'Preview'
+    computes without saving. An edit stores the reason and every changed value in EntryChange."""
     model, create_form, edit_form = KINDS[kind]
     form_class = edit_form if original else create_form
     instance = copy.deepcopy(original) if original else None  # keep original untouched for the diff
     form = form_class(request.POST or None, request.FILES or None, instance=instance)
+    formset = line_formset(kind)(request.POST or None, instance=form.instance, prefix="lines")
     if "preview" in request.POST and "reason" in form.fields:
         form.fields["reason"].required = False  # the reason is asked for when saving, not to look
     preview = None
@@ -178,24 +179,34 @@ def _entry_form(request, kind, original, blocked=False):
     if original is None and token and "save" in request.POST and model.objects.filter(form_token=token).exists():
         return _saved_once(request, kind, token)
 
-    if request.method == "POST" and form.is_valid() and not blocked:
+    # Both are checked (not "and"), so the errors of the head and of every line show at once.
+    valid = request.method == "POST" and all([form.is_valid(), formset.is_valid()]) and not blocked
+    if valid:
         entry = form.save(commit=False)
-        entry.prepare()  # rates for the entry's date + computed amounts
+        line_forms = formset.lines()
+        lines = [f.instance for f in line_forms]
+        removed = [f.instance for f in formset.deleted_forms if f.instance.pk]
+        try:
+            entry.price(lines)  # rates for the entry's date / each product + every amount
+        except ValidationError as e:
+            line = getattr(e, "line", None)
+            (line_forms[line] if line is not None else form).add_error(None, e)
+            valid = False
+    if valid:
         if "preview" in request.POST:
-            preview = entry
+            preview, entry.preview_lines = entry, lines
         elif original is None:
             entry.form_token = token
             try:
-                with transaction.atomic():
-                    entry.save()
+                entry.save_with_lines(lines)
             except IntegrityError:
                 if token and model.objects.filter(form_token=token).exists():  # the same form, sent twice at once
                     return _saved_once(request, kind, token)
                 raise
             return redirect(f"{kind}_detail", pk=entry.pk)
         else:
-            changes = EntryChange.diff(original, entry)
-            if not changes:
+            line_changes = EntryChange.diff_lines(original.line_list(), lines)
+            if not (EntryChange.diff(original, entry) or line_changes):
                 EditLock.release(kind, entry.pk, editor_id(request))
                 messages.info(request, _("Nothing changed."))
                 return redirect(f"{kind}_detail", pk=entry.pk)
@@ -207,8 +218,10 @@ def _entry_form(request, kind, original, blocked=False):
                     return _entry_form(request, kind, original, blocked=True)
                 entry.version = original.version + 1
                 # Only the form's fields and what is computed from them: never the void columns.
-                entry.save(update_fields=[f.name for f in model._meta.concrete_fields if f.name not in NOT_EDITED])
-                changes = EntryChange.diff(original, entry)  # again: an upload gets its stored name on save
+                entry.save_with_lines(lines, removed, update_fields=[
+                    f.name for f in model._meta.concrete_fields if f.name not in NOT_EDITED])
+                # Again after saving: an upload gets its stored name on save.
+                changes = EntryChange.diff(original, entry) + line_changes
                 EntryChange.objects.create(
                     entry_type=kind, entry_id=entry.pk, reason=form.cleaned_data["reason"], changes=changes
                 )
@@ -219,7 +232,7 @@ def _entry_form(request, kind, original, blocked=False):
         form.initial.setdefault("date", timezone.localdate())
 
     return render(request, f"tax/{kind}_form.html", {
-        "form": form, "preview": preview, "original": original, "kind": kind,
+        "form": form, "formset": formset, "preview": preview, "original": original, "kind": kind,
         "version": version, "form_token": token or "", "fx": customs_rates(kind),
         "party_msgs": {"existed": _("This name already exists, so it was picked."),
                        "failed": _("Could not add the name. Please try again.")},
@@ -256,7 +269,7 @@ def customs_rates(kind):
 
 
 def entry_detail(request, kind, pk):
-    entry = get_object_or_404(KINDS[kind][0], pk=pk)
+    entry = get_object_or_404(KINDS[kind][0].objects.prefetch_related("lines__product"), pk=pk)
     history = EntryChange.objects.filter(entry_type=kind, entry_id=pk)
     return render(request, f"tax/{kind}_detail.html", {"e": entry, "history": history, "kind": kind})
 

@@ -6,11 +6,10 @@
 <div class="facts">
   {% translate "supplier" as l %}{% include "tax/_fact.html" with label=l value=e.supplier strong=True %}
   {% translate "date" as l %}{% include "tax/_fact.html" with label=l value=e.date %}
-  {% translate "product" as l %}{% include "tax/_fact.html" with label=l value=e.product %}
-  {% translate "quantity" as l %}{% include "tax/_fact.html" with label=l value=e.quantity|floatformat:"0g" %}
+  {% translate "products" as l %}{% include "tax/_fact.html" with label=l value=e.lines.all|length %}
 </div>
-{% include "tax/_import_breakdown.html" %}
-<p class="small text-muted">{% blocktranslate with date=e.date duty=e.duty_rate vat=e.vat_rate created=e.created_at %}Rates in force on {{ date }} (stored with this entry): duty {{ duty }}%, VAT {{ vat }}%. Recorded {{ created }}.{% endblocktranslate %}</p>
+{% include "tax/_import_breakdown.html" with lines=e.lines.all %}
+<p class="small text-muted">{% blocktranslate with date=e.date vat=e.vat_rate created=e.created_at %}Rates in force on {{ date }} (stored with this entry): duty % per product as in the table, VAT {{ vat }}%. Recorded {{ created }}.{% endblocktranslate %}</p>
 <h2 class="h6">{% translate "Documents" %}</h2>
 <ul>
   <li>{% translate "Invoice:" %} {% if e.invoice_file %}<a href="{{ e.invoice_file.url }}">{{ e.invoice_file.name }}</a>{% else %}<span class="text-muted">{% translate "none" %}</span>{% endif %}</li>

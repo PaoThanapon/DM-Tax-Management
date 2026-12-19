@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 04:43+0700\n"
+"POT-Creation-Date: 2026-12-20 06:03+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -34,6 +34,9 @@ msgstr "Duty rate history (เปลี่ยนอัตรา = เพิ่�
 
 msgid "current import duty %"
 msgstr "Import duty % ปัจจุบัน"
+
+msgid "products"
+msgstr "สินค้า (Products)"
 
 msgid "Site administration"
 msgstr "ตั้งค่าระบบ (Settings)"
@@ -74,14 +77,18 @@ msgstr "กลุ่มผู้ใช้ (Groups)"
 msgid "Tax"
 msgstr "ภาษี (Tax)"
 
-msgid "FOB, freight and insurance use the same currency and rate; all three are converted to THB."
-msgstr "FOB, ค่าขนส่ง และค่าประกัน ใช้สกุลเงินและ rate เดียวกัน · ระบบแปลงเป็น THB ทั้ง 3 ช่อง"
-
 msgid "Reason for this change"
 msgstr "เหตุผลที่แก้ไข (Reason)"
 
 msgid "Required. Kept in the entry's change history."
 msgstr "ต้องกรอก · เก็บไว้ใน Change history ของรายการ"
+
+msgid "Add at least one product."
+msgstr "กรุณาใส่สินค้าอย่างน้อย 1 รายการ"
+
+#, python-format
+msgid "At most %(num)d products per invoice."
+msgstr "ใส่สินค้าได้ไม่เกิน %(num)d รายการต่อ invoice"
 
 msgid "Percent, e.g. 7 = 7%"
 msgstr "เป็น % เช่น 7 = 7%"
@@ -104,9 +111,6 @@ msgstr "ชื่อ (Name)"
 
 msgid "product"
 msgstr "สินค้า (Product)"
-
-msgid "products"
-msgstr "สินค้า (Products)"
 
 msgid "This name already exists."
 msgstr "ชื่อนี้มีอยู่แล้ว"
@@ -173,9 +177,6 @@ msgstr "วันที่ (Date)"
 msgid "invoice no."
 msgstr "Invoice no."
 
-msgid "quantity"
-msgstr "จำนวน (Qty)"
-
 msgid "exchange rate (THB per 1 KRW)"
 msgstr "Exchange rate (THB / 1 KRW)"
 
@@ -209,11 +210,14 @@ msgstr "1 KRW มีค่าน้อยกว่า 1 THB (ประมาณ 
 msgid "This is less than 0.01 THB after conversion."
 msgstr "ยอดนี้เมื่อแปลงเป็นบาทแล้วน้อยกว่า 0.01 บาท"
 
-msgid "FOB (goods price)"
-msgstr "ราคาสินค้า (FOB)"
+msgid "quantity"
+msgstr "จำนวน (Qty)"
 
 msgid "freight"
 msgstr "ค่าขนส่ง (Freight)"
+
+msgid "For the whole shipment: shared over the products by their FOB."
+msgstr "ของทั้ง shipment: ระบบแบ่งให้สินค้าแต่ละรายการตามสัดส่วน FOB"
 
 msgid "insurance"
 msgstr "ค่าประกันภัย (Insurance)"
@@ -257,11 +261,20 @@ msgstr "CIF + Duty + Import VAT = เงินที่จ่ายจริง"
 msgid "This supplier already has an import with this invoice no."
 msgstr "supplier รายนี้มีรายการนำเข้าที่ใช้เลข invoice นี้แล้ว"
 
-msgid "import entry"
-msgstr "รายการนำเข้า (Import entry)"
+msgid "import"
+msgstr "รายการนำเข้า (Import)"
 
-msgid "import entries"
-msgstr "รายการนำเข้า (Import entries)"
+msgid "imports"
+msgstr "รายการนำเข้า (Imports)"
+
+msgid "FOB (goods price)"
+msgstr "ราคาสินค้า (FOB)"
+
+msgid "import line"
+msgstr "สินค้าในรายการนำเข้า"
+
+msgid "import lines"
+msgstr "สินค้าในรายการนำเข้า"
 
 msgid "Domestic (Thailand)"
 msgstr "ขายในไทย (Domestic)"
@@ -271,12 +284,6 @@ msgstr "ส่งออกเกาหลี (Export) – VAT 0%"
 
 msgid "sale type"
 msgstr "ประเภทการขาย (Sale type)"
-
-msgid "amount"
-msgstr "ยอดขาย (Amount)"
-
-msgid "Sale amount before VAT, in the chosen currency"
-msgstr "ยอดขายก่อน VAT ตาม Currency ที่เลือก"
 
 msgid "export customs declaration"
 msgstr "ใบขนสินค้าขาออก (Export customs declaration)"
@@ -293,11 +300,23 @@ msgstr "VAT"
 msgid "total"
 msgstr "Total"
 
-msgid "sale entry"
-msgstr "รายการขาย (Sale entry)"
+msgid "sale"
+msgstr "รายการขาย (Sale)"
 
-msgid "sale entries"
-msgstr "รายการขาย (Sale entries)"
+msgid "sales"
+msgstr "รายการขาย (Sales)"
+
+msgid "amount"
+msgstr "ยอดขาย (Amount)"
+
+msgid "Before VAT, in the invoice currency"
+msgstr "ยอดก่อน VAT ตาม Currency ของ invoice"
+
+msgid "sale line"
+msgstr "สินค้าในรายการขาย"
+
+msgid "sale lines"
+msgstr "สินค้าในรายการขาย"
 
 msgid "entry type"
 msgstr "ประเภทรายการ"
@@ -328,6 +347,10 @@ msgstr "ยกเลิกแล้ว"
 
 msgid "status"
 msgstr "สถานะ"
+
+#, python-format
+msgid "Line %(n)s"
+msgstr "สินค้าที่ %(n)s"
 
 msgid "Invoice"
 msgstr "Invoice"
@@ -363,11 +386,11 @@ msgstr "เหตุผล"
 msgid "Cancel"
 msgstr "ยกเลิก"
 
-msgid "Add supplier"
-msgstr "เพิ่ม Supplier"
+msgid "Products on this invoice"
+msgstr "สินค้าใน invoice นี้"
 
-msgid "Add customer"
-msgstr "เพิ่มลูกค้า"
+msgid "Add product"
+msgstr "เพิ่มสินค้า"
 
 msgid "Preview tax"
 msgstr "Preview"
@@ -383,6 +406,12 @@ msgstr "Preview ยังไม่บันทึก"
 
 msgid "Name"
 msgstr "ชื่อ"
+
+msgid "Add supplier"
+msgstr "เพิ่ม Supplier"
+
+msgid "Add customer"
+msgstr "เพิ่มลูกค้า"
 
 msgid "Change history"
 msgstr "Change history"
@@ -401,6 +430,39 @@ msgstr "After"
 
 msgid "Never edited."
 msgstr "ยังไม่เคยแก้ไข"
+
+msgctxt "list header"
+msgid "Product"
+msgstr "สินค้า"
+
+msgid "Qty"
+msgstr "จำนวน"
+
+msgctxt "list header"
+msgid "Freight"
+msgstr "ค่าขนส่ง"
+
+msgctxt "list header"
+msgid "Insurance"
+msgstr "ค่าประกัน"
+
+msgctxt "list header"
+msgid "Duty %%"
+msgstr "อากร %%"
+
+msgctxt "list header"
+msgid "Duty"
+msgstr "อากร"
+
+msgctxt "list header"
+msgid "Landed cost"
+msgstr "Landed cost"
+
+msgid "Per unit"
+msgstr "ต่อชิ้น"
+
+msgid "Freight and insurance are for the whole shipment, shared over the products by their FOB. Each product pays duty at its own rate."
+msgstr "ค่าขนส่งและค่าประกันเป็นของทั้ง shipment แบ่งให้สินค้าแต่ละรายการตามสัดส่วน FOB · สินค้าแต่ละรายการเสียอากรตามอัตราของตัวเอง"
 
 #, python-format
 msgid "Converted from %(cur)s at %(rate)s THB per 1 %(cur)s"
@@ -421,6 +483,9 @@ msgstr "CIF = FOB + Freight + Insurance"
 #, python-format
 msgid "Import duty %(d)s%% = CIF × %(d)s%%"
 msgstr "Import duty %(d)s%% = CIF × %(d)s%%"
+
+msgid "Import duty (each product at its own rate)"
+msgstr "อากรขาเข้า (สินค้าแต่ละรายการตามอัตราของตัวเอง)"
 
 #, python-format
 msgid "Import VAT %(v)s%% = (CIF + duty) × %(v)s%%"
@@ -444,12 +509,11 @@ msgstr "Landed cost (CIF + Duty)"
 msgid "Real cost of the goods: import VAT is reclaimed as input VAT"
 msgstr "ต้นทุนจริง · Import VAT ขอคืนเป็น Input VAT ได้"
 
-#, python-format
-msgid "Landed cost per unit (%(q)s units)"
-msgstr "Landed cost ต่อชิ้น (%(q)s ชิ้น)"
-
 msgid "All amounts in THB."
 msgstr "ทุกยอดเป็น THB"
+
+msgid "Remove this product"
+msgstr "ลบสินค้านี้"
 
 msgid "Period"
 msgstr "ช่วงเวลา"
@@ -490,6 +554,9 @@ msgstr "รายเดือน"
 msgid "Yearly"
 msgstr "รายปี"
 
+msgid "Amount (THB)"
+msgstr "ยอด (THB)"
+
 msgid "Sale amount (before VAT)"
 msgstr "Amount (ก่อน VAT)"
 
@@ -502,6 +569,9 @@ msgstr "(Export ได้ VAT 0%)"
 
 msgid "Total"
 msgstr "Total"
+
+msgid "VAT is charged on the invoice total."
+msgstr "VAT คิดจากยอดรวมของ invoice"
 
 #, python-format
 msgid "Voided on %(when)s"
@@ -530,8 +600,8 @@ msgid "Import %(no)s"
 msgstr "Import %(no)s"
 
 #, python-format
-msgid "Rates in force on %(date)s (stored with this entry): duty %(duty)s%%, VAT %(vat)s%%. Recorded %(created)s."
-msgstr "อัตราที่มีผลวันที่ %(date)s (เก็บไว้กับรายการนี้): Duty %(duty)s%%, VAT %(vat)s%% · บันทึกเมื่อ %(created)s"
+msgid "Rates in force on %(date)s (stored with this entry): duty %% per product as in the table, VAT %(vat)s%%. Recorded %(created)s."
+msgstr "อัตราที่มีผลวันที่ %(date)s (เก็บไว้กับรายการนี้): อากร %% ของแต่ละสินค้าตามตาราง, VAT %(vat)s%% · บันทึกเมื่อ %(created)s"
 
 msgid "Documents"
 msgstr "Documents"
@@ -558,12 +628,12 @@ msgstr "แก้ไข Import %(no)s"
 msgid "New import"
 msgstr "New import"
 
-msgid "The entry keeps the rates it was saved with; they are looked up again only if you change the date or product. Every changed value is saved in the change history with your reason."
-msgstr "รายการใช้อัตราภาษีเดิมที่บันทึกไว้ ระบบจะหาอัตราใหม่เฉพาะเมื่อแก้ Date หรือ Product · ทุกค่าที่เปลี่ยนถูกเก็บใน Change history พร้อม Reason"
+msgid "The entry keeps the rates it was saved with; they are looked up again only for a changed date (all products) or a changed product. Every changed value is saved in the change history with your reason."
+msgstr "รายการใช้อัตราภาษีเดิมที่บันทึกไว้ ระบบจะหาอัตราใหม่เฉพาะเมื่อแก้ Date (ทุกสินค้า) หรือเปลี่ยน Product ของสินค้านั้น · ทุกค่าที่เปลี่ยนถูกเก็บใน Change history พร้อม Reason"
 
 #, python-format
-msgid "Enter amounts in the invoice currency. Import duty %% comes from the product, VAT %% from the rate on the entry date; both are stored with the entry."
-msgstr "กรอกยอดตาม Currency ใน Invoice · Import duty %% มาจาก Product, VAT %% มาจากอัตราที่มีผลในวันที่ของรายการ · ทั้งสองค่าเก็บไว้กับรายการ"
+msgid "Type what the supplier invoice says, one row per product, in the invoice currency. Import duty %% comes from each product, VAT %% from the rate on the entry date; both are stored with the entry."
+msgstr "กรอกตาม invoice ของ supplier สินค้าละ 1 แถว ตาม Currency ใน invoice · Import duty %% มาจากแต่ละ Product, VAT %% มาจากอัตราที่มีผลในวันที่ของรายการ · ทั้งสองค่าเก็บไว้กับรายการ"
 
 msgid "Preview (not saved)"
 msgstr "Preview (ยังไม่บันทึก)"
@@ -580,20 +650,8 @@ msgid "Invoice · Supplier"
 msgstr "Invoice · Supplier"
 
 msgctxt "list header"
-msgid "Product"
-msgstr "สินค้า"
-
-msgctxt "list header"
-msgid "Duty"
-msgstr "อากร"
-
-msgctxt "list header"
 msgid "Total tax"
 msgstr "ภาษีรวม"
-
-msgctxt "list header"
-msgid "Landed cost"
-msgstr "Landed cost"
 
 msgctxt "list header"
 msgid "Docs"
@@ -887,6 +945,19 @@ msgstr "อัตรานี้มีรายการใช้อยู่แ
 msgid "Save anyway"
 msgstr "บันทึกต่อ"
 
+#~ msgid "FOB, freight and insurance use the same currency and rate; all three are converted to THB."
+#~ msgstr "FOB, ค่าขนส่ง และค่าประกัน ใช้สกุลเงินและ rate เดียวกัน · ระบบแปลงเป็น THB ทั้ง 3 ช่อง"
+
+#~ msgid "import entry"
+#~ msgstr "รายการนำเข้า (Import entry)"
+
+#~ msgid "sale entry"
+#~ msgstr "รายการขาย (Sale entry)"
+
+#, python-format
+#~ msgid "Landed cost per unit (%(q)s units)"
+#~ msgstr "Landed cost ต่อชิ้น (%(q)s ชิ้น)"
+
 #~ msgid "Supplier"
 #~ msgstr "Supplier"
 
@@ -898,9 +969,6 @@ msgstr "บันทึกต่อ"
 
 #~ msgid "Export customs doc"
 #~ msgstr "ใบขนขาออก"
-
-#~ msgid "Qty"
-#~ msgstr "จำนวน"
 
 #, python-format
 #~ msgid "You are changing or deleting a rate that is already in use (%(n)s saved entries in its period)."

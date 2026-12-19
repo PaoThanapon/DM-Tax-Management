@@ -27,6 +27,9 @@
     .list-table tr.voided td{color:var(--bs-secondary-color)}
     .list-table tr.voided td.num{text-decoration:line-through}
     .list-table .clip{max-width:13rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    /* Product lines: headers and names on one line; a wide invoice scrolls sideways. */
+    .lines-table th,.lines-table td.text-nowrap{white-space:nowrap}
+    .lines-table select{min-width:14rem}
   </style>
   {% block head %}{% endblock %}
 </head>
@@ -83,15 +86,14 @@
     day.addEventListener("change", fill);
   }
 
-  // Money boxes: the tag after each box shows the chosen currency.
-  const tags = document.querySelectorAll("[data-currency-tag]");
-  if (cur) cur.addEventListener("change", () => tags.forEach((t) => (t.textContent = cur.value)));
+  // Money boxes: the tag after each box shows the chosen currency (rows added later included).
+  if (cur) cur.addEventListener("change", () => document.querySelectorAll("[data-currency-tag]").forEach((t) => (t.textContent = cur.value)));
 
   // Money boxes: thousands commas while typing (the server accepts them); the caret stays after the same digit.
   // Thai digits count as digits; a quantity drops what follows the point (pasted "1,200.00" is 1,200,
   // not 120,000); a second point, and what follows it, is dropped.
   const thai = (t) => t.replace(/[๐-๙]/g, (d) => "๐๑๒๓๔๕๖๗๘๙".indexOf(d));
-  document.querySelectorAll("input[data-money]").forEach((el) => {
+  function moneyBox(el) {
     // Delete / Backspace next to a comma removes the digit beyond it (the comma itself would come back).
     el.addEventListener("beforeinput", (ev) => {
       const at = el.selectionStart;
@@ -112,7 +114,38 @@
       for (let seen = 0; pos < el.value.length && seen < before - zeros; pos++) if (el.value[pos] !== ",") seen++;
       el.setSelectionRange(pos, pos);
     });
-  });
+  }
+  document.querySelectorAll("input[data-money]").forEach(moneyBox);
+
+  // Product lines: "+ Add product" copies the empty row (Django's formset template), × removes a row
+  // (it is ticked for deletion and hidden, so a saved line is deleted on Save). Rows are numbered 1, 2, …
+  const lineBody = document.querySelector("[data-lines] tbody"), lineTpl = document.getElementById("line-template");
+  if (lineBody && lineTpl) {
+    const total = document.getElementById("id_lines-TOTAL_FORMS");
+    const renumber = () => [...lineBody.querySelectorAll("tr[data-line]:not([hidden])")]
+      .forEach((tr, i) => (tr.querySelector("[data-line-no]").textContent = i + 1));
+    const hideDeleted = (tr) => { if (tr.querySelector("input[name$='-DELETE']")?.checked) tr.hidden = true; };
+    lineBody.querySelectorAll("tr[data-line]").forEach(hideDeleted);  // e.g. after a refused save
+    document.querySelector("[data-add-line]").addEventListener("click", () => {
+      const n = Number(total.value);
+      lineBody.insertAdjacentHTML("beforeend", lineTpl.innerHTML.replaceAll("__prefix__", n));
+      total.value = n + 1;
+      const tr = lineBody.lastElementChild;
+      tr.querySelectorAll("input[data-money]").forEach(moneyBox);
+      if (cur) tr.querySelectorAll("[data-currency-tag]").forEach((t) => (t.textContent = cur.value));
+      renumber();
+      tr.querySelector("select, input:not([type=hidden])")?.focus();
+    });
+    lineBody.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-remove-line]");
+      if (!btn) return;
+      const tr = btn.closest("tr");
+      tr.querySelector("input[name$='-DELETE']").checked = true;
+      tr.hidden = true;
+      renumber();
+    });
+    renumber();
+  }
 
   // Preview without reloading the page, so the files already chosen stay chosen (a browser never
   // refills a file box). Files are not sent for a preview; they go up once, with Save.
