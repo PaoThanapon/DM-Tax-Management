@@ -1,14 +1,14 @@
 {% extends "tax/base.html" %}{% load i18n %}
 {% block title %}{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}{% endblock %}
 {% block content %}
-<h1 class="h3">{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}</h1>
-<div class="card card-body mb-3 py-2"><dl class="row mb-0">
-  <dt class="col-sm-2 text-muted fw-normal">{% translate "Customer" %}</dt><dd class="col-sm-4 fs-5 fw-semibold">{{ e.customer|default:"–" }}</dd>
-  <dt class="col-sm-2 text-muted fw-normal">{% translate "Date" %}</dt><dd class="col-sm-4">{{ e.date }}</dd>
-  <dt class="col-sm-2 text-muted fw-normal">{% translate "Product" %}</dt><dd class="col-sm-4">{{ e.product }}</dd>
-  <dt class="col-sm-2 text-muted fw-normal">{% translate "Qty" %}</dt><dd class="col-sm-4">{{ e.quantity|floatformat:"0g" }}</dd>
-  <dt class="col-sm-2 text-muted fw-normal">{% translate "Type" %}</dt><dd class="col-sm-4">{{ e.get_sale_type_display }}</dd>
-</dl></div>
+<h1 class="h3 d-flex align-items-center gap-2">{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}
+  {% if e.is_export %}<span class="badge text-bg-info fs-6">{% translate "Export" %}</span>{% else %}<span class="badge text-bg-secondary fs-6">{% translate "Domestic" %}</span>{% endif %}</h1>
+<div class="facts">
+  {% translate "customer" as l %}{% include "tax/_fact.html" with label=l value=e.customer|default:"–" strong=True %}
+  {% translate "date" as l %}{% include "tax/_fact.html" with label=l value=e.date %}
+  {% translate "product" as l %}{% include "tax/_fact.html" with label=l value=e.product %}
+  {% translate "quantity" as l %}{% include "tax/_fact.html" with label=l value=e.quantity|floatformat:"0g" %}
+</div>
 {% include "tax/_sale_breakdown.html" %}
 <p class="small text-muted">{% blocktranslate with date=e.date vat=e.vat_rate %}VAT rate in force on {{ date }} (stored with this entry): {{ vat }}%.{% endblocktranslate %}{% if e.sale_type == "EXPORT" %} {% translate "Exports are charged 0%." %}{% endif %} {% blocktranslate with created=e.created_at %}Recorded {{ created }}.{% endblocktranslate %}</p>
 <p>{% translate "Invoice:" %} {% if e.invoice_file %}<a href="{{ e.invoice_file.url }}">{{ e.invoice_file.name }}</a>{% else %}<span class="text-muted">{% translate "none" %}</span>{% endif %}</p>

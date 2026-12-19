@@ -881,7 +881,7 @@ class PartyTests(TestCase):
                                        product=self.album, fob=100)
         with self.assertRaises(ProtectedError):
             e.supplier.delete()
-        self.assertContains(self.client.get(f"/imports/{e.pk}/"), "fs-5 fw-semibold\">Seoul Music<")
+        self.assertContains(self.client.get(f"/imports/{e.pk}/"), 'fact-value fw-semibold">Seoul Music<')
         self.assertContains(self.client.get("/imports/"), "<td>Seoul Music</td>")
 
     def test_sale_customer_is_optional_and_logged_by_name(self):
