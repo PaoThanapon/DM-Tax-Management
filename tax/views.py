@@ -81,7 +81,7 @@ def _entry_form(request, kind, original):
             with transaction.atomic():
                 entry.save()
                 EntryChange.objects.create(
-                    kind=kind, entry_id=entry.pk, reason=form.cleaned_data["reason"], changes=changes
+                    entry_type=kind, entry_id=entry.pk, reason=form.cleaned_data["reason"], changes=changes
                 )
             messages.success(request, _("Saved. %(n)d value(s) changed; see the change history below.") % {"n": len(changes)})
             return redirect(f"{kind}_detail", pk=entry.pk)
@@ -93,7 +93,7 @@ def _entry_form(request, kind, original):
 
 def entry_detail(request, kind, pk):
     entry = get_object_or_404(KINDS[kind][0], pk=pk)
-    history = EntryChange.objects.filter(kind=kind, entry_id=pk)
+    history = EntryChange.objects.filter(entry_type=kind, entry_id=pk)
     return render(request, f"tax/{kind}_detail.html", {"e": entry, "history": history})
 
 

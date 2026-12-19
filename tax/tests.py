@@ -201,7 +201,7 @@ class EditTests(TestCase):
         self.entry.refresh_from_db()
         self.assertEqual((self.entry.cif, self.entry.total_tax), (121000, 21417))  # duty 12,100 + VAT 133,100 x 7% = 9,317
         change = EntryChange.objects.get()
-        self.assertEqual((change.kind, change.entry_id, change.reason), ("import", self.entry.pk, "Freight bill was 20,000"))
+        self.assertEqual((change.entry_type, change.entry_id, change.reason), ("import", self.entry.pk, "Freight bill was 20,000"))
         fields = {row[0]: (row[1], row[2]) for row in change.changes}
         self.assertEqual(fields["freight"], ("10000.00", "20000"))
         self.assertEqual(fields["cif"], ("111000.00", "121000.00"))

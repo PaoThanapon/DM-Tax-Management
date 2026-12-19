@@ -64,8 +64,8 @@ class SaleEntryAdmin(EntryAdmin):
 
 @admin.register(EntryChange)
 class EntryChangeAdmin(ReadOnlyAdmin):
-    list_display = ["changed_at", "kind", "entry_id", "reason"]
-    list_filter = ["kind"]
+    list_display = ["changed_at", "entry_type", "entry_id", "reason"]
+    list_filter = ["entry_type"]
 
 
 # Wording of Django's own admin/auth labels. Listed here so makemessages keeps them in our

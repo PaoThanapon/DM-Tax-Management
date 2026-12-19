@@ -225,7 +225,7 @@ ENTRY_MODELS = {"import": ImportEntry, "sale": SaleEntry}
 
 class EntryChange(models.Model):
     """Audit trail: every edit of an entry, with the reason and old → new values."""
-    kind = models.CharField(_("kind"), max_length=10)  # "import" or "sale"
+    entry_type = models.CharField(_("entry type"), max_length=10)  # "import" or "sale"
     entry_id = models.PositiveIntegerField(_("entry id"))
     changed_at = models.DateTimeField(_("changed at"), auto_now_add=True)
     reason = models.TextField(_("reason"))
@@ -233,17 +233,17 @@ class EntryChange(models.Model):
 
     class Meta:
         ordering = ["-changed_at", "-id"]
-        indexes = [models.Index(fields=["kind", "entry_id"])]
+        indexes = [models.Index(fields=["entry_type", "entry_id"])]
         verbose_name = _("entry change")
         verbose_name_plural = _("entry changes")
 
     def __str__(self):
-        return f"{self.kind} #{self.entry_id} {self.changed_at:%Y-%m-%d %H:%M}"
+        return f"{self.entry_type} #{self.entry_id} {self.changed_at:%Y-%m-%d %H:%M}"
 
     @property
     def rows(self):
         """changes with each field name shown as its label in the current language."""
-        meta = ENTRY_MODELS[self.kind]._meta
+        meta = ENTRY_MODELS[self.entry_type]._meta
         out = []
         for name, old, new in self.changes:
             try:
