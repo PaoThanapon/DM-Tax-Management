@@ -30,7 +30,7 @@ Open http://127.0.0.1:8000
 | Yearly summary (12 months + total) + CSV | `/summary/year/` |
 | Imports (list / new) | `/imports/` |
 | Sales & exports (list / new) | `/sales/` |
-| Settings: products, duty %, VAT % | `/admin/` |
+| Settings: products, duty %, VAT %, customs exchange rates | `/admin/` |
 
 ## How the tax is calculated
 
@@ -67,6 +67,19 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
   The count is entries dated from the row's date on that stored this % (a later row with the same %
   is counted for both).
   The new rate applies to entries saved from then on.
+
+## Customs exchange rates
+
+- Settings → customs exchange rates (`ExchangeRate`): currency, effective date, import rate and
+  export rate (THB per 1 KRW), typed from the Customs Department's rate table.
+- The entry form fills in the rate in force on the entry's date when KRW is picked or the date
+  changes: imports use the import rate, sales the export rate. A note under the field says which
+  row it came from; if there is none, the field is left for the user to type. The rate can
+  always be changed by hand.
+- The entry stores the rate it was saved with, so changing a row never changes a saved entry,
+  and an edit page keeps the stored rate unless the date or currency is changed.
+- Not automatic: the Customs site answers scripts with 403 and has no public API, so rates are
+  typed in Settings. Fetching them is planned for when an official source is available.
 
 ## Input rules
 

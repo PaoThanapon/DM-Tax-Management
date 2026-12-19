@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 
 from .forms import ImportEditForm, ImportEntryForm, SaleEditForm, SaleEntryForm
-from .models import EntryChange, ImportEntry, SaleEntry
+from .models import EntryChange, ExchangeRate, ImportEntry, SaleEntry
 from .reports import monthly_summary, write_monthly_csv, write_yearly_csv, yearly_summary
 
 KINDS = {
@@ -90,7 +90,20 @@ def _entry_form(request, kind, original):
     elif request.method == "GET" and original is None:
         form.initial.setdefault("date", datetime.date.today())
 
-    return render(request, f"tax/{kind}_form.html", {"form": form, "preview": preview, "original": original})
+    return render(request, f"tax/{kind}_form.html", {
+        "form": form, "preview": preview, "original": original, "fx": customs_rates(kind),
+    })
+
+
+def customs_rates(kind):
+    """Rates from Settings for the form's script (newest first): imports use the import rate, sales the export rate."""
+    rate = "import_rate" if kind == "import" else "export_rate"
+    return {
+        "rates": [{"currency": c, "from": d.isoformat(), "rate": str(r)}
+                  for c, d, r in ExchangeRate.objects.values_list("currency", "effective_from", rate)],
+        "found": _("Customs rate in force from %(date)s (Settings). You can change it.") % {"date": "__D__"},
+        "missing": _("No customs rate in Settings for this date. Please type the rate."),
+    }
 
 
 def entry_detail(request, kind, pk):

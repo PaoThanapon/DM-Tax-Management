@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 00:49+0700\n"
+"POT-Creation-Date: 2026-12-20 01:34+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -78,6 +78,9 @@ msgstr "เป็น % เช่น 7 = 7%"
 msgid "File is too large (max %(mb)d MB)."
 msgstr "ไฟล์ใหญ่เกินไป (ไม่เกิน %(mb)d MB)"
 
+msgid "THB per 1 KRW, e.g. 0.0255"
+msgstr "บาทต่อ 1 วอน เช่น 0.0255"
+
 msgid "THB (Baht)"
 msgstr "THB"
 
@@ -122,6 +125,21 @@ msgstr "อัตรา VAT (VAT rates)"
 msgid "No VAT rate is set for %(date)s."
 msgstr "ยังไม่ได้ตั้ง VAT rate สำหรับวันที่ %(date)s"
 
+msgid "currency"
+msgstr "สกุลเงิน (Currency)"
+
+msgid "import rate"
+msgstr "rate นำเข้า (Import)"
+
+msgid "export rate"
+msgstr "rate ส่งออก (Export)"
+
+msgid "customs exchange rate"
+msgstr "อัตราแลกเปลี่ยนศุลกากร (Customs rate)"
+
+msgid "customs exchange rates"
+msgstr "อัตราแลกเปลี่ยนศุลกากร (Customs rates)"
+
 msgid "date"
 msgstr "วันที่ (Date)"
 
@@ -130,9 +148,6 @@ msgstr "Invoice no."
 
 msgid "quantity"
 msgstr "จำนวน (Qty)"
-
-msgid "currency"
-msgstr "สกุลเงิน (Currency)"
 
 msgid "exchange rate (THB per 1 KRW)"
 msgstr "Exchange rate (THB / 1 KRW)"
@@ -638,6 +653,13 @@ msgstr "ไม่มีอะไรเปลี่ยน"
 #, python-format
 msgid "Saved. %(n)d value(s) changed; see the change history below."
 msgstr "บันทึกแล้ว · เปลี่ยน %(n)d ค่า ดู Change history ด้านล่าง"
+
+#, python-format
+msgid "Customs rate in force from %(date)s (Settings). You can change it."
+msgstr "rate ศุลกากรที่มีผลตั้งแต่ %(date)s (จาก Settings) · แก้เองได้"
+
+msgid "No customs rate in Settings for this date. Please type the rate."
+msgstr "ยังไม่มี rate ศุลกากรของวันที่นี้ใน Settings · กรุณากรอกเอง"
 
 msgid "Django site admin"
 msgstr ""

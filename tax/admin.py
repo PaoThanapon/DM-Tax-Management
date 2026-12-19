@@ -3,7 +3,7 @@ from django.utils import timezone
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _, gettext_noop
 
-from .models import DutyRate, EntryChange, ImportEntry, Product, SaleEntry, VatRate
+from .models import DutyRate, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, VatRate
 
 admin.site.site_header = _("K-POP Tax Management – Settings")
 admin.site.site_title = "K-POP Tax"
@@ -43,6 +43,13 @@ class ProductAdmin(admin.ModelAdmin):
 class VatRateAdmin(admin.ModelAdmin):
     form = RateForm
     list_display = ["rate", "effective_from"]
+
+
+@admin.register(ExchangeRate)
+class ExchangeRateAdmin(admin.ModelAdmin):
+    list_display = ["currency", "effective_from", "import_rate", "export_rate"]
+    list_filter = ["currency"]
+    date_hierarchy = "effective_from"
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):

@@ -15,5 +15,6 @@
     <button name="preview" class="btn btn-outline-primary">{% translate "Preview tax" %}</button>
     <button name="save" class="btn btn-primary">{% translate "Save" %}</button>
   </div>
+  {{ fx|json_script:"fx-rates" }}
   <div class="form-text"><span class="text-danger">*</span> {% translate "Required" %} · {% translate "Preview does not save. Attached files must be chosen again after a preview." %}</div>
 </form>

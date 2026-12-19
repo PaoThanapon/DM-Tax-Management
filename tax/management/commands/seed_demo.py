@@ -7,7 +7,7 @@ import datetime
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 
-from tax.models import DutyRate, ImportEntry, Product, SaleEntry
+from tax.models import DutyRate, ExchangeRate, ImportEntry, Product, SaleEntry
 
 # Simulated duty rates for the demo, editable in Settings.
 PRODUCTS = [
@@ -15,6 +15,14 @@ PRODUCTS = [
     ("LST", "Official Lightstick", 20),
     ("PCS", "Photocard Set", 5),
     ("HOD", "Concert Hoodie", 30),
+]
+
+# Customs KRW rates (THB per 1 KRW) as shown on the Customs Department's rate page for these dates.
+# Real data is typed in Settings by the user; these are a sample so the form has rates to fill in.
+KRW_RATES = [  # (effective from, import, export)
+    (datetime.date(2025, 12, 20), "0.0222", "0.0220"),
+    (datetime.date(2026, 1, 15), "0.0213", "0.0210"),
+    (datetime.date(2026, 12, 20), "0.0255", "0.0252"),
 ]
 
 
@@ -27,6 +35,11 @@ class Command(BaseCommand):
             p[sku] = Product.objects.get_or_create(sku=sku, defaults={"name": name})[0]
             DutyRate.objects.get_or_create(
                 product=p[sku], effective_from=datetime.date(2000, 1, 1), defaults={"rate": rate}
+            )
+
+        for start, imp, exp in KRW_RATES:
+            ExchangeRate.objects.get_or_create(
+                currency="KRW", effective_from=start, defaults={"import_rate": imp, "export_rate": exp}
             )
 
         today = datetime.date.today()

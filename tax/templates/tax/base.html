@@ -40,6 +40,26 @@
   }
   if (cur && fx) { cur.addEventListener("change", syncFx); syncFx(); }
 
+  // Customs rate from Settings: filled in when the user picks KRW or changes the date (never on load,
+  // so an edit keeps the rate the entry was saved with). The user can still type another rate.
+  const fxData = document.getElementById("fx-rates"), day = document.getElementById("id_date");
+  if (cur && fx && fxData && day) {
+    const { rates, found, missing } = JSON.parse(fxData.textContent);
+    const hint = document.createElement("div");
+    hint.className = "form-text";
+    fx.after(hint);
+    let filled = null;  // the last rate put in by this script; a typed rate is never cleared
+    const fill = () => {
+      if (cur.value === "THB") return;
+      const r = rates.find((r) => r.currency === cur.value && r.from <= day.value);  // newest first
+      if (r) fx.value = filled = r.rate;
+      else if (fx.value === filled) fx.value = filled = "";
+      hint.textContent = r ? found.replace("__D__", r.from) : missing;
+    };
+    cur.addEventListener("change", fill);
+    day.addEventListener("change", fill);
+  }
+
   // Sales: the customs document (export declaration) is only asked for exports.
   const st = document.getElementById("id_sale_type"), doc = document.getElementById("id_customs_doc");
   function syncDoc() { doc.closest("div").hidden = st.value !== "EXPORT"; }

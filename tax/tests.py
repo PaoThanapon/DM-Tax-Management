@@ -5,7 +5,7 @@ from decimal import Decimal as D
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from .calc import calculate_import_tax, calculate_sale_tax
-from .models import DutyRate, EntryChange, ImportEntry, Product, SaleEntry, VatRate
+from .models import DutyRate, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, VatRate
 
 
 class ImportTaxTests(SimpleTestCase):
@@ -649,3 +649,43 @@ class ReviewFixTests(TestCase):
     def test_quantity_above_int32_is_refused(self):
         r = self.client.post("/imports/new/", {**self.imp, "quantity": str(2**31)})
         self.assertTrue(r.context["form"].errors.get("quantity"))
+
+
+@override_settings(LANGUAGE_CODE="en")
+class CustomsExchangeRateTests(TestCase):
+    """Customs rates are typed in Settings; the entry form gets them to fill in the rate for the date."""
+
+    def setUp(self):
+        ExchangeRate.objects.create(effective_from=datetime.date(2026, 1, 1), import_rate="0.0213", export_rate="0.0210")
+        ExchangeRate.objects.create(effective_from=datetime.date(2026, 12, 1), import_rate="0.0255", export_rate="0.0252")
+
+    def fx(self, url):
+        import json
+        r = self.client.get(url)
+        return json.loads(r.content.decode().split('id="fx-rates" type="application/json">')[1].split("</script>")[0])
+
+    def test_imports_get_import_rates_and_sales_export_rates_newest_first(self):
+        self.assertEqual([r["rate"] for r in self.fx("/imports/new/")["rates"]], ["0.025500", "0.021300"])
+        self.assertEqual([r["rate"] for r in self.fx("/sales/new/")["rates"]], ["0.025200", "0.021000"])
+        self.assertEqual(self.fx("/sales/new/")["rates"][0]["from"], "2026-12-01")
+
+    def test_edit_page_has_the_rates_too(self):
+        album = make_album()
+        e = ImportEntry.objects.create(date=datetime.date(2026, 12, 2), invoice_no="I", supplier="S", product=album,
+                                       currency="KRW", exchange_rate="0.0240", fob=1000)
+        self.assertEqual(len(self.fx(f"/imports/{e.pk}/edit/")["rates"]), 2)
+
+    def test_rate_must_be_below_one_and_one_row_per_day(self):
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):
+            ExchangeRate(effective_from=datetime.date(2026, 6, 1), import_rate="40", export_rate="0.02").full_clean()
+        with self.assertRaises(ValidationError):
+            ExchangeRate(effective_from=datetime.date(2026, 12, 1), import_rate="0.02", export_rate="0.02").full_clean()
+
+    def test_changing_a_rate_row_does_not_change_saved_entries(self):
+        album = make_album()
+        e = ImportEntry.objects.create(date=datetime.date(2026, 12, 2), invoice_no="I", supplier="S", product=album,
+                                       currency="KRW", exchange_rate="0.0255", fob=1_000_000)
+        ExchangeRate.objects.filter(effective_from=datetime.date(2026, 12, 1)).update(import_rate="0.0300")
+        e.refresh_from_db()
+        self.assertEqual((e.exchange_rate, e.fob_thb), (D("0.0255"), D("25500.00")))

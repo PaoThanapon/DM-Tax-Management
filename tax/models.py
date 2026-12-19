@@ -48,6 +48,11 @@ def document_field(verbose_name, upload_to):
     ])
 
 
+# THB per 1 KRW: above 0 and below 1 (same rule as Entry.clean).
+FX_RATE = {"max_digits": 12, "decimal_places": 6, "help_text": _("THB per 1 KRW, e.g. 0.0255"),
+           "validators": [MinValueValidator(Decimal("0.000001")), MaxValueValidator(Decimal("0.999999"))]}
+
+
 class Currency(models.TextChoices):
     THB = "THB", _("THB (Baht)")
     KRW = "KRW", _("KRW (Won)")
@@ -123,6 +128,26 @@ class VatRate(models.Model):
             m.objects.filter(date__gte=self.effective_from, vat_rate=self.rate).count()
             for m in (ImportEntry, SaleEntry)
         )
+
+
+class ExchangeRate(models.Model):
+    """Customs exchange rates, typed in Settings from the Customs Department's table (THB per 1 unit).
+    The entry form fills in the rate in force on the entry's date (imports: import rate, sales: export
+    rate); the entry keeps its own copy, so changing a row here never changes a saved entry."""
+    currency = models.CharField(_("currency"), max_length=3, choices=[(Currency.KRW, Currency.KRW.label)],
+                                default=Currency.KRW)
+    effective_from = models.DateField(_("effective from"))
+    import_rate = models.DecimalField(_("import rate"), **FX_RATE)
+    export_rate = models.DecimalField(_("export rate"), **FX_RATE)
+
+    class Meta:
+        ordering = ["-effective_from"]
+        constraints = [models.UniqueConstraint(fields=["currency", "effective_from"], name="one_exchange_rate_per_day")]
+        verbose_name = _("customs exchange rate")
+        verbose_name_plural = _("customs exchange rates")
+
+    def __str__(self):
+        return f"{self.currency} {self.effective_from}"
 
 
 class Entry(models.Model):
