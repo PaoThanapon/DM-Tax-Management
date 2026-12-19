@@ -1,4 +1,11 @@
-{% load i18n %}<form class="d-flex gap-2 align-items-center mb-3" method="get">
-  <input type="month" name="month" value="{{ month }}" class="form-control" style="max-width:200px" onchange="this.form.submit()">
-  {% if month %}<a href="?" class="btn btn-link">{% translate "Show all" %}</a>{% endif %}
+{% load i18n %}<form class="d-flex flex-wrap gap-2 align-items-center mb-3" method="get">
+  <label class="small text-muted" for="f-month">{% translate "Month" %}</label>
+  <input type="month" id="f-month" name="month" value="{{ month }}" class="form-control" style="max-width:180px"
+         onchange="this.form.day.value=''; this.form.submit()">
+  <label class="small text-muted" for="f-day">{% translate "Day" %}</label>
+  <input type="date" id="f-day" name="day" value="{{ day|date:'Y-m-d' }}" class="form-control" style="max-width:170px"
+         onchange="this.form.month.value=''; this.form.submit()">
+  <input type="search" name="q" value="{{ q }}" class="form-control" style="max-width:220px" placeholder="{% translate 'Invoice no.' %}" aria-label="{% translate 'Search invoice no.' %}">
+  <button class="btn btn-outline-secondary">{% translate "Search" %}</button>
+  {% if filtered %}<a href="?" class="btn btn-link">{% translate "Show all" %}</a>{% endif %}
 </form>

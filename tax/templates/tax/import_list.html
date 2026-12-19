@@ -20,7 +20,7 @@
       <td>{% if e.invoice_file %}📄{% endif %}{% if e.customs_doc %}🛃{% endif %}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="10" class="text-muted">{% translate "No imports yet." %}</td></tr>
+    <tr><td colspan="10" class="text-muted">{% if filtered %}{% translate "No matching entries." %}{% else %}{% translate "No imports yet." %}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>

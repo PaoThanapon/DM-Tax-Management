@@ -20,7 +20,7 @@
       <td>{% if e.invoice_file %}📄{% endif %}{% if e.customs_doc %}🛃{% elif e.missing_customs_doc %}<span class="badge text-bg-warning" title="{% translate 'No customs doc yet: needed as evidence for VAT 0%' %}">⚠️ {% translate "Customs doc missing" %}</span>{% endif %}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="11" class="text-muted">{% translate "No sales yet." %}</td></tr>
+    <tr><td colspan="11" class="text-muted">{% if filtered %}{% translate "No matching entries." %}{% else %}{% translate "No sales yet." %}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>

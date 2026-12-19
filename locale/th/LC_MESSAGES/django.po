@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 01:34+0700\n"
+"POT-Creation-Date: 2026-12-20 02:06+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -369,6 +369,21 @@ msgstr "Landed cost ต่อชิ้น (%(q)s ชิ้น)"
 msgid "All amounts in THB."
 msgstr "ทุกยอดเป็น THB"
 
+msgid "Month"
+msgstr "เดือน"
+
+msgid "Day"
+msgstr "วันที่"
+
+msgid "Invoice no."
+msgstr "เลข invoice"
+
+msgid "Search invoice no."
+msgstr "ค้นหาเลข invoice"
+
+msgid "Search"
+msgstr "ค้นหา"
+
 msgid "Show all"
 msgstr "แสดงทั้งหมด"
 
@@ -481,6 +496,9 @@ msgstr "Landed cost"
 
 msgid "Docs"
 msgstr "Docs"
+
+msgid "No matching entries."
+msgstr "ไม่พบรายการ"
 
 msgid "No imports yet."
 msgstr "ยังไม่มีรายการ Import"
@@ -630,9 +648,6 @@ msgstr "ปี"
 
 msgid "Overview for the owner: tax paid, VAT position and exports month by month. Click a month to see its entries."
 msgstr "ภาพรวมทั้งปี: ภาษีที่จ่าย, Net VAT และ Export รายเดือน · คลิกชื่อเดือนเพื่อดูรายการ"
-
-msgid "Month"
-msgstr "เดือน"
 
 msgid "Net VAT"
 msgstr "Net VAT"

@@ -689,3 +689,42 @@ class CustomsExchangeRateTests(TestCase):
         ExchangeRate.objects.filter(effective_from=datetime.date(2026, 12, 1)).update(import_rate="0.0300")
         e.refresh_from_db()
         self.assertEqual((e.exchange_rate, e.fob_thb), (D("0.0255"), D("25500.00")))
+
+
+@override_settings(LANGUAGE_CODE="en")
+class ListFilterTests(TestCase):
+    """Imports / sales lists: month, single day and invoice-number search."""
+
+    def setUp(self):
+        album = make_album()
+        for day, no in [(1, "INV-A100"), (1, "inv-b200"), (2, "INV-A300")]:
+            ImportEntry.objects.create(date=datetime.date(2026, 12, day), invoice_no=no, supplier="S", product=album,
+                                       fob=100_000, freight=0, insurance=0)
+
+    def shown(self, query):
+        return sorted(e.invoice_no for e in self.client.get("/imports/" + query).context["entries"])
+
+    def test_invoice_search_is_partial_and_ignores_case(self):
+        self.assertEqual(self.shown("?q=a"), ["INV-A100", "INV-A300"])
+        self.assertEqual(self.shown("?q=B2"), ["inv-b200"])
+
+    def test_day_and_day_with_search(self):
+        self.assertEqual(self.shown("?day=2026-12-01"), ["INV-A100", "inv-b200"])
+        self.assertEqual(self.shown("?day=2026-12-01&q=a"), ["INV-A100"])
+
+    def test_day_wins_over_month(self):
+        r = self.client.get("/imports/?month=2026-11&day=2026-12-02")
+        self.assertEqual([e.invoice_no for e in r.context["entries"]], ["INV-A300"])
+        self.assertEqual(r.context["month"], "")
+
+    def test_no_match_and_broken_day(self):
+        r = self.client.get("/imports/?q=nothing")
+        self.assertContains(r, "No matching entries.")
+        self.assertContains(r, "Show all")
+        self.assertEqual(len(self.shown("?day=2026-02-31")), 3)
+
+    def test_sales_list_has_the_filters(self):
+        r = self.client.get("/sales/?q=K-INV&day=2026-12-01")
+        self.assertContains(r, 'name="q"')
+        self.assertContains(r, "No matching entries.")
+

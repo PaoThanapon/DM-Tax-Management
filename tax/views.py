@@ -41,12 +41,21 @@ def parse_year(value):
 def entry_list(request, kind):
     model = KINDS[kind][0]
     entries = model.objects.select_related("product")
-    month = request.GET.get("month", "")
-    if month:
+    month, day, q = (request.GET.get(k, "").strip() for k in ("month", "day", "q"))
+    try:
+        day = datetime.date.fromisoformat(day) if day else None
+    except ValueError:
+        day = None  # a broken date shows everything, like a broken month shows this month
+    if day:
+        entries, month = entries.filter(date=day), ""  # a day wins over a month
+    elif month:
         year, m = parse_month(month)
         entries = entries.filter(date__year=year, date__month=m)
         month = f"{year}-{m:02d}"  # the month actually shown, also when the input was invalid
-    return render(request, f"tax/{kind}_list.html", {"entries": entries, "month": month})
+    if q:
+        entries = entries.filter(invoice_no__icontains=q)
+    return render(request, f"tax/{kind}_list.html", {"entries": entries, "month": month, "day": day, "q": q,
+                                                      "filtered": bool(month or day or q)})
 
 
 def entry_create(request, kind):
