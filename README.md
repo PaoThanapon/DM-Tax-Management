@@ -71,6 +71,25 @@ python manage.py compilemessages -l th --ignore=.venv   # needs GNU gettext
 
 The CSV report stays in English so its layout is the same whichever language is selected.
 
+## Deploy
+
+Locally nothing needs setting: without `DJANGO_ENV` the app runs in development mode
+(`DEBUG` on, a built-in dev key). On a server, set these environment variables wherever that
+host starts the app (shell `export`, systemd `Environment=`, Docker `environment:`, or the
+cloud provider's dashboard):
+
+| Variable | Value |
+|---|---|
+| `DJANGO_ENV` | `production` (turns `DEBUG` off) |
+| `DJANGO_SECRET_KEY` | a long random string, kept out of git; the app refuses to start without it |
+| `DJANGO_ALLOWED_HOSTS` | comma-separated domains, e.g. `tax.example.com` |
+
+```bash
+DJANGO_ENV=production DJANGO_SECRET_KEY=change-me DJANGO_ALLOWED_HOSTS=localhost python manage.py runserver
+```
+
+A real deploy also needs a WSGI server (e.g. gunicorn), static files (`collectstatic`) and HTTPS.
+
 ## Test
 
 ```bash

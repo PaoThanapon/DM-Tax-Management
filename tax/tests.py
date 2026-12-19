@@ -351,3 +351,25 @@ class RequiredMarkerTests(TestCase):
         star = ' <span class="text-danger">*</span></label>'
         self.assertIn(f'for="id_invoice_no">Invoice no.{star}', html)
         self.assertIn(f'for="id_supplier">Supplier</label>', html)
+
+
+class ProductionSettingsTests(SimpleTestCase):
+    def load(self, **env):
+        import importlib, os
+        from unittest import mock
+        import config.settings as s
+        with mock.patch.dict(os.environ, env, clear=True):
+            return importlib.reload(s)
+
+    def tearDown(self):
+        self.load()  # back to development values
+
+    def test_production_reads_env_and_refuses_without_key(self):
+        s = self.load(DJANGO_ENV="production", DJANGO_SECRET_KEY="k", DJANGO_ALLOWED_HOSTS="a.com,b.com")
+        self.assertEqual((s.SECRET_KEY, s.DEBUG, s.ALLOWED_HOSTS), ("k", False, ["a.com", "b.com"]))
+        with self.assertRaises(KeyError):
+            self.load(DJANGO_ENV="production", DJANGO_ALLOWED_HOSTS="a.com")
+
+    def test_development_needs_no_setup(self):
+        s = self.load()
+        self.assertTrue(s.DEBUG)
