@@ -5,7 +5,9 @@
     {% for field in form %}
       <div class="{% if field.name == 'note' or field.name == 'reason' %}col-12{% else %}col-md-4{% endif %}">
         <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
-        {% if field.field.money %}<div class="input-group">{{ field }}<span class="input-group-text" data-currency-tag>{{ form.currency.value|default:"THB" }}</span></div>{% else %}{{ field }}{% endif %}
+        {% if field.name == "supplier" or field.name == "customer" %}
+          {% with add_url=field.name|add:"_add" %}<div class="input-group">{{ field }}<button type="button" class="btn btn-outline-secondary" data-add-party="{% url add_url %}" data-select="{{ field.id_for_label }}" data-title="{% if field.name == 'supplier' %}{% translate 'Add supplier' %}{% else %}{% translate 'Add customer' %}{% endif %}">+ {% translate "Add" %}</button></div>{% endwith %}
+        {% elif field.field.money %}<div class="input-group">{{ field }}<span class="input-group-text" data-currency-tag>{{ form.currency.value|default:"THB" }}</span></div>{% else %}{{ field }}{% endif %}
         {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
         <div data-errors="{{ field.name }}">{% for err in field.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}</div>
       </div>
@@ -18,3 +20,17 @@
   {{ fx|json_script:"fx-rates" }}
   <div class="form-text"><span class="text-danger">*</span> {% translate "Required" %} · {% translate "Preview does not save." %}</div>
 </form>
+{# Outside the entry form: a form cannot hold another one, and these buttons must never submit it. #}
+  <dialog id="party-dialog" class="rounded border-0 shadow p-0" style="width:min(420px,92vw)">
+    <div class="p-3">
+      <h2 class="h5 mb-3" data-party-title></h2>
+      <label class="form-label" for="party-name">{% translate "Name" %} <span class="text-danger">*</span></label>
+      <input id="party-name" class="form-control" maxlength="200" autocomplete="off">
+      <div class="small mt-1" data-party-msg></div>
+      <div class="d-flex justify-content-end gap-2 mt-3">
+        <button type="button" class="btn btn-outline-secondary" data-party-cancel>{% translate "Cancel" %}</button>
+        <button type="button" class="btn btn-primary" data-party-ok>{% translate "Add" %}</button>
+      </div>
+    </div>
+  </dialog>
+  {{ party_msgs|json_script:"party-msgs" }}

@@ -3,7 +3,7 @@ from django.utils import timezone
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _, gettext_noop
 
-from .models import DutyRate, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, VatRate
+from .models import Customer, DutyRate, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, Supplier, VatRate
 
 admin.site.site_header = _("K-POP Tax Management – Settings")
 admin.site.site_title = "K-POP Tax"
@@ -66,6 +66,13 @@ class ReadOnlyAdmin(admin.ModelAdmin):
         return False
 
 
+@admin.register(Supplier, Customer)
+class PartyAdmin(admin.ModelAdmin):
+    """A supplier or customer that is used by an entry cannot be deleted (PROTECT); rename it instead."""
+    list_display = ["name"]
+    search_fields = ["name"]
+
+
 class EntryAdmin(ReadOnlyAdmin):
     date_hierarchy = "date"
     list_filter = ["currency"]
@@ -74,12 +81,14 @@ class EntryAdmin(ReadOnlyAdmin):
 
 @admin.register(ImportEntry)
 class ImportEntryAdmin(EntryAdmin):
-    list_display = ["date", "invoice_no", "product", "currency", "cif", "duty", "vat", "total_tax", "landed_cost", "total_paid"]
+    search_fields = EntryAdmin.search_fields + ["supplier__name"]
+    list_display = ["date", "invoice_no", "supplier", "product", "currency", "cif", "duty", "vat", "total_tax", "landed_cost", "total_paid"]
 
 
 @admin.register(SaleEntry)
 class SaleEntryAdmin(EntryAdmin):
-    list_display = ["date", "invoice_no", "sale_type", "product", "currency", "amount_thb", "vat", "total"]
+    search_fields = EntryAdmin.search_fields + ["customer__name"]
+    list_display = ["date", "invoice_no", "sale_type", "customer", "product", "currency", "amount_thb", "vat", "total"]
     list_filter = ["sale_type", "currency"]
 
 

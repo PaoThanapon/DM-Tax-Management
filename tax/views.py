@@ -3,12 +3,14 @@ import datetime
 
 from django.contrib import messages
 from django.db import transaction
-from django.http import HttpResponse
+from django.core.exceptions import ValidationError
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 
 from .forms import ImportEditForm, ImportEntryForm, SaleEditForm, SaleEntryForm
-from .models import EntryChange, ExchangeRate, ImportEntry, SaleEntry
+from .models import Customer, EntryChange, ExchangeRate, ImportEntry, SaleEntry, Supplier
 from .reports import monthly_summary, write_monthly_csv, write_yearly_csv, yearly_summary
 
 KINDS = {
@@ -48,7 +50,7 @@ def parse_year(value):
 
 def entry_list(request, kind):
     model = KINDS[kind][0]
-    entries = model.objects.select_related("product")
+    entries = model.objects.select_related("product", "supplier" if kind == "import" else "customer")
     month, q = request.GET.get("month", "").strip(), request.GET.get("q", "").strip()
     start, end = (parse_day(request.GET.get(k)) for k in ("from", "to"))
     if start or end:
@@ -114,6 +116,7 @@ def _entry_form(request, kind, original):
 
     return render(request, f"tax/{kind}_form.html", {
         "form": form, "preview": preview, "original": original, "fx": customs_rates(kind),
+        "party_msgs": {"existed": _("This name already exists, so it was picked.")},
     })
 
 
@@ -162,3 +165,24 @@ def summary_year_csv(request):
     response.write("\ufeff")
     write_yearly_csv(response, year)
     return response
+
+
+@require_POST
+def party_add(request, kind):
+    """The entry form's "+ Add" popup: add a supplier / customer and answer with its id, so the
+    page can pick it in the dropdown without reloading. An existing name (any case) is reused."""
+    model = {"supplier": Supplier, "customer": Customer}[kind]
+    party = model(name=request.POST.get("name", ""))
+    party.clean()
+    if not party.name:
+        return JsonResponse({"error": _("Please type a name.")}, status=400)
+    existing = model.objects.filter(name__iexact=party.name).first()
+    if existing:
+        return JsonResponse({"id": existing.pk, "name": existing.name, "existed": True})
+    try:
+        party.full_clean()
+    except ValidationError as e:
+        return JsonResponse({"error": " ".join(e.messages)}, status=400)
+    party.save()
+    return JsonResponse({"id": party.pk, "name": party.name, "existed": False}, status=201)
+

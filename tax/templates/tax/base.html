@@ -93,6 +93,46 @@
     (pvBox.innerHTML ? pvBox : pv.form).scrollIntoView({ behavior: "smooth" });
   });
 
+  // "+ Add" next to supplier / customer: a popup adds the name (POST, no reload, so nothing typed or
+  // chosen in the form is lost) and picks it in the dropdown. An existing name is picked instead.
+  const dlg = document.getElementById("party-dialog");
+  if (dlg) {
+    const nameBox = dlg.querySelector("#party-name"), msg = dlg.querySelector("[data-party-msg]");
+    const msgs = JSON.parse(document.getElementById("party-msgs").textContent);
+    let target = null;
+    document.querySelectorAll("[data-add-party]").forEach((btn) => btn.addEventListener("click", () => {
+      target = btn;
+      dlg.querySelector("[data-party-title]").textContent = btn.dataset.title;
+      nameBox.value = ""; msg.textContent = ""; msg.className = "small mt-1";
+      dlg.showModal(); nameBox.focus();
+    }));
+    dlg.querySelector("[data-party-ok]").addEventListener("click", async (ev) => {
+      ev.preventDefault();  // stay open until the server answers
+      const body = new FormData();
+      body.append("name", nameBox.value);
+      body.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
+      const res = await fetch(target.dataset.addParty, { method: "POST", body });
+      const data = await res.json();
+      if (!res.ok) { msg.textContent = data.error; msg.className = "small mt-1 text-danger"; return; }
+      const select = document.getElementById(target.dataset.select);
+      if (![...select.options].some((o) => o.value === String(data.id))) {
+        const opt = new Option(data.name, data.id);
+        const after = [...select.options].find((o) => o.value && o.text.localeCompare(data.name) > 0);
+        select.add(opt, after || null);  // keep the A–Z order
+      }
+      select.value = data.id;
+      select.dispatchEvent(new Event("change"));
+      if (data.existed) {
+        msg.textContent = msgs.existed; msg.className = "small mt-1 text-success";
+        setTimeout(() => dlg.close(), 900);
+      } else dlg.close();
+    });
+    dlg.querySelector("[data-party-cancel]").addEventListener("click", () => dlg.close());
+    nameBox.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); dlg.querySelector("[data-party-ok]").click(); }
+    });
+  }
+
   // Sales: the customs document (export declaration) is only asked for exports.
   const st = document.getElementById("id_sale_type"), doc = document.getElementById("id_customs_doc");
   function syncDoc() { doc.closest("div").hidden = st.value !== "EXPORT"; }

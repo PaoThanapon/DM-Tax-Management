@@ -7,7 +7,7 @@ import datetime
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 
-from tax.models import DutyRate, ExchangeRate, ImportEntry, Product, SaleEntry
+from tax.models import Customer, DutyRate, ExchangeRate, ImportEntry, Product, SaleEntry, Supplier
 
 # Simulated duty rates for the demo, editable in Settings.
 PRODUCTS = [
@@ -73,8 +73,10 @@ class Command(BaseCommand):
                  customer="Bangkok Fan Shop", amount=40_000),
         ]
         for row in imports:
+            row["supplier"] = Supplier.objects.get_or_create(name=row["supplier"])[0]
             ImportEntry.objects.get_or_create(invoice_no=row.pop("invoice_no"), defaults=row)
         for row in sales:  # numbered K-INV-00001 ... by SaleEntry.save()
+            row["customer"] = Customer.objects.get_or_create(name=row["customer"])[0]
             SaleEntry.objects.get_or_create(invoice_seq=row.pop("invoice_seq"), defaults=row)
 
         if not User.objects.filter(username="admin").exists():

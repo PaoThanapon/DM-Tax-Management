@@ -12,7 +12,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from tax.models import DutyRate, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, VatRate
+from tax.models import Customer, DutyRate, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, Supplier, VatRate
 
 # The fresh-install VAT row comes from the data migration, so both stay the same.
 add_default_vat = importlib.import_module("tax.migrations.0002_default_vat_rate").add_default_vat
@@ -34,7 +34,7 @@ class Command(BaseCommand):
 
         with transaction.atomic():
             # Children first: entries protect their product from deletion.
-            for model in (EntryChange, ImportEntry, SaleEntry, DutyRate, Product, VatRate, ExchangeRate):
+            for model in (EntryChange, ImportEntry, SaleEntry, DutyRate, Product, VatRate, ExchangeRate, Supplier, Customer):
                 model.objects.all().delete()
             add_default_vat(apps, None)
 

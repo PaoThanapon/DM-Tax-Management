@@ -2,7 +2,12 @@
 {% block title %}{% blocktranslate with no=e.invoice_no %}Import {{ no }}{% endblocktranslate %}{% endblock %}
 {% block content %}
 <h1 class="h3">{% blocktranslate with no=e.invoice_no %}Import {{ no }}{% endblocktranslate %}</h1>
-<p class="text-muted">{{ e.date }} · {{ e.product }} · {% translate "qty" %} {{ e.quantity|floatformat:"0g" }}{% if e.supplier %} · {% translate "supplier" %} {{ e.supplier }}{% endif %}</p>
+<div class="card card-body mb-3 py-2"><dl class="row mb-0">
+  <dt class="col-sm-2 text-muted fw-normal">{% translate "Supplier" %}</dt><dd class="col-sm-4 fs-5 fw-semibold">{{ e.supplier }}</dd>
+  <dt class="col-sm-2 text-muted fw-normal">{% translate "Date" %}</dt><dd class="col-sm-4">{{ e.date }}</dd>
+  <dt class="col-sm-2 text-muted fw-normal">{% translate "Product" %}</dt><dd class="col-sm-4">{{ e.product }}</dd>
+  <dt class="col-sm-2 text-muted fw-normal">{% translate "Qty" %}</dt><dd class="col-sm-4">{{ e.quantity|floatformat:"0g" }}</dd>
+</dl></div>
 {% include "tax/_import_breakdown.html" %}
 <p class="small text-muted">{% blocktranslate with date=e.date duty=e.duty_rate vat=e.vat_rate created=e.created_at %}Rates in force on {{ date }} (stored with this entry): duty {{ duty }}%, VAT {{ vat }}%. Recorded {{ created }}.{% endblocktranslate %}</p>
 <h2 class="h6">{% translate "Documents" %}</h2>

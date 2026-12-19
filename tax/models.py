@@ -71,6 +71,42 @@ class Product(models.Model):
         return f"{self.sku} – {self.name}"
 
 
+class Party(models.Model):
+    """A supplier or customer: a name picked from a dropdown, added in Settings or from the
+    entry form's "+ Add" popup. Names are unique, ignoring case and extra spaces."""
+    name = models.CharField(_("name"), max_length=200)
+
+    class Meta:
+        abstract = True
+        ordering = [Lower("name")]
+        constraints = [models.UniqueConstraint(
+            Lower("name"), name="one_%(class)s_per_name",
+            violation_error_message=_("This name already exists."),
+        )]
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        self.name = " ".join(self.name.split())  # "Seoul  Music " is "Seoul Music", before the unique check
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
+
+class Supplier(Party):
+    class Meta(Party.Meta):
+        verbose_name = _("supplier")
+        verbose_name_plural = _("suppliers")
+
+
+class Customer(Party):
+    class Meta(Party.Meta):
+        verbose_name = _("customer")
+        verbose_name_plural = _("customers")
+
+
 # Rates are histories: a change is a new row with an effective date, old rows stay.
 # The rate for an entry is always the one in force on the entry's date.
 
@@ -221,7 +257,7 @@ class Entry(models.Model):
 
 class ImportEntry(Entry):
     AMOUNT_FIELD = "fob"
-    supplier = models.CharField(_("supplier"), max_length=200)
+    supplier = models.ForeignKey(Supplier, models.PROTECT, verbose_name=_("supplier"), related_name="imports")
     fob = money_field(_("FOB (goods price)"), validators=POSITIVE)
     freight = money_field(_("freight"), default=0, validators=NOT_NEGATIVE)
     insurance = money_field(_("insurance"), default=0, validators=NOT_NEGATIVE)
@@ -242,7 +278,7 @@ class ImportEntry(Entry):
     class Meta(Entry.Meta):
         # Invoice numbers come from each supplier, so two suppliers may use the same number.
         constraints = [models.UniqueConstraint(
-            Lower("supplier"), Lower("invoice_no"), name="one_invoice_no_per_supplier",
+            "supplier", Lower("invoice_no"), name="one_invoice_no_per_supplier",
             violation_error_message=_("This supplier already has an import with this invoice no."),
         )]
         verbose_name = _("import entry")
@@ -276,7 +312,8 @@ class SaleEntry(Entry):
         EXPORT = "EXPORT", _("Export (South Korea) – VAT 0%")
 
     sale_type = models.CharField(_("sale type"), max_length=10, choices=SaleType.choices, default=SaleType.DOMESTIC)
-    customer = models.CharField(_("customer"), max_length=200, blank=True)
+    customer = models.ForeignKey(Customer, models.PROTECT, null=True, blank=True, verbose_name=_("customer"),
+                                 related_name="sales")
     amount = money_field(_("amount"), validators=POSITIVE, help_text=_("Sale amount before VAT, in the chosen currency"))
     # Export declaration: the evidence for charging VAT 0%. Optional because it often arrives after the sale.
     customs_doc = document_field(_("export customs declaration"), "customs/%Y/%m/")

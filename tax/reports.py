@@ -27,8 +27,8 @@ def _sums(qs, *fields):
 
 
 def monthly_summary(year, month):
-    imports = ImportEntry.objects.filter(date__year=year, date__month=month).select_related("product")
-    sales = SaleEntry.objects.filter(date__year=year, date__month=month).select_related("product")
+    imports = ImportEntry.objects.filter(date__year=year, date__month=month).select_related("product", "supplier")
+    sales = SaleEntry.objects.filter(date__year=year, date__month=month).select_related("product", "customer")
     domestic = sales.filter(sale_type=SaleEntry.SaleType.DOMESTIC)
     export = sales.filter(sale_type=SaleEntry.SaleType.EXPORT)
 
@@ -73,7 +73,7 @@ def write_monthly_csv(out, year, month):
     ])
     for e in s["imports"]:
         w.writerow([
-            e.date, e.invoice_no, e.supplier, e.product.name, e.quantity, e.currency, e.exchange_rate,
+            e.date, e.invoice_no, e.supplier.name, e.product.name, e.quantity, e.currency, e.exchange_rate,
             e.fob_thb, e.freight_thb, e.insurance_thb, e.cif, e.duty_rate, e.duty,
             e.vat_rate, e.vat, e.total_tax, e.landed_cost, e.total_paid,
         ])
@@ -86,7 +86,7 @@ def write_monthly_csv(out, year, month):
     ])
     for e in s["sales"]:
         w.writerow([
-            e.date, e.invoice_no, e.sale_type, e.customer, e.product.name, e.quantity,
+            e.date, e.invoice_no, e.sale_type, e.customer.name if e.customer else "", e.product.name, e.quantity,
             e.currency, e.exchange_rate, e.amount_thb, e.effective_vat_rate, e.vat, e.total,
         ])
 

@@ -9,6 +9,8 @@ urlpatterns = [
     path("summary/csv/", views.summary_csv, name="summary_csv"),
     path("summary/year/", views.summary_year, name="summary_year"),
     path("summary/year/csv/", views.summary_year_csv, name="summary_year_csv"),
+    path("suppliers/new/", views.party_add, {"kind": "supplier"}, name="supplier_add"),
+    path("customers/new/", views.party_add, {"kind": "customer"}, name="customer_add"),
 ]
 
 for kind, plural in [("import", "imports"), ("sale", "sales")]:

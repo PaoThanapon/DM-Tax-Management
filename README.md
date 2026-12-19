@@ -30,7 +30,7 @@ Open http://127.0.0.1:8000
 | Yearly summary (12 months + total) + CSV | `/summary/year/` |
 | Imports (list / new; filter by month or a date range, search invoice no.) | `/imports/` |
 | Sales & exports (list / new; same filters) | `/sales/` |
-| Settings: products, duty %, VAT %, customs exchange rates | `/admin/` |
+| Settings: products, duty %, VAT %, customs exchange rates, suppliers, customers | `/admin/` |
 
 ## How the tax is calculated
 
@@ -86,8 +86,11 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
 - FOB and sale amount > 0, and still at least 0.01 THB after conversion; freight and insurance ≥ 0;
   quantity 1 – 2,147,483,647; duty % and VAT % 0–100.
 - Attachments: PDF, JPG or PNG, at most 10 MB.
+- Suppliers and customers are tables (`Supplier`, `Customer`) picked from a dropdown. "+ Add" next to
+  the dropdown opens a popup that adds a name without leaving the form (an existing name, in any case,
+  is picked instead). Names can be renamed in Settings; one that is used by an entry cannot be deleted.
 - Imports: supplier is required, and an invoice no. may repeat across suppliers but not within one
-  supplier (case-insensitive; enforced by a DB constraint).
+  supplier (invoice no. case-insensitive; enforced by a DB constraint). Sales: customer is optional.
 - Sales: we issue the invoice, so the app numbers it on save: `K-INV-00001`, `K-INV-00002`, …
   Five digits is a minimum width, not a limit (`K-INV-99999` → `K-INV-100000`); the next number
   comes from an integer column (`invoice_seq`), never from comparing text.

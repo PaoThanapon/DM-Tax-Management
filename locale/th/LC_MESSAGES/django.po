@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 02:59+0700\n"
+"POT-Creation-Date: 2026-12-20 03:06+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -99,6 +99,21 @@ msgstr "สินค้า (Product)"
 msgid "products"
 msgstr "สินค้า (Products)"
 
+msgid "This name already exists."
+msgstr "ชื่อนี้มีอยู่แล้ว"
+
+msgid "supplier"
+msgstr "Supplier"
+
+msgid "suppliers"
+msgstr "Supplier"
+
+msgid "customer"
+msgstr "ลูกค้า (Customer)"
+
+msgid "customers"
+msgstr "ลูกค้า (Customer)"
+
 msgid "import duty %"
 msgstr "Import duty %"
 
@@ -179,9 +194,6 @@ msgstr "1 KRW มีค่าน้อยกว่า 1 THB (ประมาณ 
 msgid "This is less than 0.01 THB after conversion."
 msgstr "ยอดนี้เมื่อแปลงเป็นบาทแล้วน้อยกว่า 0.01 บาท"
 
-msgid "supplier"
-msgstr "Supplier"
-
 msgid "FOB (goods price)"
 msgstr "ราคาสินค้า (FOB)"
 
@@ -245,9 +257,6 @@ msgstr "ส่งออกเกาหลี (Export) – VAT 0%"
 msgid "sale type"
 msgstr "ประเภทการขาย (Sale type)"
 
-msgid "customer"
-msgstr "ลูกค้า (Customer)"
-
 msgid "amount"
 msgstr "ยอดขาย (Amount)"
 
@@ -296,11 +305,23 @@ msgstr "ประวัติการแก้ไข (Change log)"
 msgid "entry changes"
 msgstr "ประวัติการแก้ไข (Change log)"
 
+msgid "Add supplier"
+msgstr "เพิ่ม Supplier"
+
+msgid "Add customer"
+msgstr "เพิ่มลูกค้า"
+
 msgid "Preview tax"
 msgstr "Preview"
 
 msgid "Save"
 msgstr "บันทึก"
+
+msgid "Name"
+msgstr "ชื่อ"
+
+msgid "Cancel"
+msgstr "ยกเลิก"
 
 msgid "Required"
 msgstr "ต้องกรอก"
@@ -446,8 +467,17 @@ msgstr "Settings"
 msgid "Import %(no)s"
 msgstr "Import %(no)s"
 
-msgid "qty"
-msgstr "Qty"
+msgid "Supplier"
+msgstr "Supplier"
+
+msgid "Date"
+msgstr "Date"
+
+msgid "Product"
+msgstr "Product"
+
+msgid "Qty"
+msgstr "จำนวน"
 
 #, python-format
 msgid "Rates in force on %(date)s (stored with this entry): duty %(duty)s%%, VAT %(vat)s%%. Recorded %(created)s."
@@ -491,14 +521,8 @@ msgstr "กรอกยอดตาม Currency ใน Invoice · Import duty %%
 msgid "Preview (not saved)"
 msgstr "Preview (ยังไม่บันทึก)"
 
-msgid "Date"
-msgstr "Date"
-
 msgid "Invoice"
 msgstr "Invoice"
-
-msgid "Product"
-msgstr "Product"
 
 msgid "Cur."
 msgstr "Cur."
@@ -527,6 +551,12 @@ msgstr "ยังไม่มีรายการ Import"
 #, python-format
 msgid "Sale %(no)s"
 msgstr "Sale %(no)s"
+
+msgid "Customer"
+msgstr "Customer"
+
+msgid "Type"
+msgstr "Type"
 
 #, python-format
 msgid "VAT rate in force on %(date)s (stored with this entry): %(vat)s%%."
@@ -566,12 +596,6 @@ msgstr "ระบบออกเลข invoice (K-INV-00001, K-INV-00002, …) �
 
 msgid "New sale"
 msgstr "New sale"
-
-msgid "Type"
-msgstr "Type"
-
-msgid "Customer"
-msgstr "Customer"
 
 msgid "Amount"
 msgstr "Amount"
@@ -696,12 +720,18 @@ msgstr "ไม่มีอะไรเปลี่ยน"
 msgid "Saved. %(n)d value(s) changed; see the change history below."
 msgstr "บันทึกแล้ว · เปลี่ยน %(n)d ค่า ดู Change history ด้านล่าง"
 
+msgid "This name already exists, so it was picked."
+msgstr "มีชื่อนี้อยู่แล้ว เลือกให้แล้ว"
+
 #, python-format
 msgid "Customs rate in force from %(date)s (Settings). You can change it."
 msgstr "rate ศุลกากรที่มีผลตั้งแต่ %(date)s (จาก Settings) · แก้เองได้"
 
 msgid "No customs rate in Settings for this date. Please type the rate."
 msgstr "ยังไม่มี rate ศุลกากรของวันที่นี้ใน Settings · กรุณากรอกเอง"
+
+msgid "Please type a name."
+msgstr "กรุณากรอกชื่อ"
 
 msgid "Django site admin"
 msgstr ""
@@ -725,12 +755,8 @@ msgstr "อัตราใหม่จะใช้กับรายการท
 msgid "This rate is already in use"
 msgstr "อัตรานี้มีรายการใช้อยู่แล้ว"
 
-msgid "Cancel"
-msgstr "ยกเลิก"
-
 msgid "Save anyway"
 msgstr "บันทึกต่อ"
-
 
 #, python-format
 #~ msgid "You are changing or deleting a rate that is already in use (%(n)s saved entries in its period)."
