@@ -7,7 +7,7 @@ from django.db.models import Max
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
-from .calc import calculate_import_tax, calculate_sale_tax, money
+from .calc import calculate_import_tax, calculate_sale_tax, money, to_thb
 
 
 NOT_NEGATIVE = [MinValueValidator(0)]
@@ -35,6 +35,8 @@ MAX_UPLOAD_MB = 10
 
 
 def max_upload_size(f):
+    if getattr(f, "_committed", False):
+        return  # already stored: checked when uploaded, and the file may no longer be on disk
     if f.size > MAX_UPLOAD_MB * 1024 * 1024:
         raise ValidationError(_("File is too large (max %(mb)d MB).") % {"mb": MAX_UPLOAD_MB})
 
@@ -44,13 +46,6 @@ def document_field(verbose_name, upload_to):
     return models.FileField(verbose_name, upload_to=upload_to, blank=True, validators=[
         FileExtensionValidator(["pdf", "jpg", "jpeg", "png"]), max_upload_size,
     ])
-
-
-def entries_in_period(entries, rates, start):
-    """Entries dated within a rate row's period: from its effective date until the next row's."""
-    entries = entries.filter(date__gte=start)
-    nxt = rates.filter(effective_from__gt=start).order_by("effective_from").first()
-    return entries.filter(date__lt=nxt.effective_from) if nxt else entries
 
 
 class Currency(models.TextChoices):
@@ -92,14 +87,14 @@ class DutyRate(models.Model):
     def on(cls, product_id, date):
         duty = cls.objects.filter(product_id=product_id, effective_from__lte=date).first()
         if duty is None:
-            raise ValidationError(_("No import duty rate is set for this product on %(date)s.") % {"date": date})
+            raise ValidationError({"product": _("No import duty rate is set for this product on %(date)s.") % {"date": date}})
         return duty.rate
 
     def entry_count(self):
-        """Saved imports dated in this rate's period (shown before the row is changed)."""
-        same_product = {"product_id": self.product_id}
-        return entries_in_period(
-            ImportEntry.objects.filter(**same_product), DutyRate.objects.filter(**same_product), self.effective_from
+        """Saved imports that stored this rate (shown before the row is changed).
+        Matched by value from the row's date on: a later row with the same % is counted for both."""
+        return ImportEntry.objects.filter(
+            product_id=self.product_id, date__gte=self.effective_from, duty_rate=self.rate
         ).count()
 
 
@@ -119,13 +114,13 @@ class VatRate(models.Model):
     def on(cls, date):
         vat = cls.objects.filter(effective_from__lte=date).first()
         if vat is None:
-            raise ValidationError(_("No VAT rate is set for %(date)s.") % {"date": date})
+            raise ValidationError({"date": _("No VAT rate is set for %(date)s.") % {"date": date}})
         return vat.rate
 
     def entry_count(self):
-        """Saved imports and sales dated in this rate's period."""
+        """Saved imports and sales that stored this rate (matched as in DutyRate.entry_count)."""
         return sum(
-            entries_in_period(m.objects.all(), VatRate.objects.all(), self.effective_from).count()
+            m.objects.filter(date__gte=self.effective_from, vat_rate=self.rate).count()
             for m in (ImportEntry, SaleEntry)
         )
 
@@ -141,7 +136,7 @@ class Entry(models.Model):
     date = models.DateField(_("date"))
     invoice_no = models.CharField(_("invoice no."), max_length=50)
     product = models.ForeignKey(Product, on_delete=models.PROTECT, verbose_name=_("product"))
-    quantity = models.PositiveIntegerField(_("quantity"), default=1, validators=[MinValueValidator(1)])
+    quantity = models.PositiveIntegerField(_("quantity"), default=1, validators=[MinValueValidator(1), MaxValueValidator(2_147_483_647)])
     currency = models.CharField(_("currency"), max_length=3, choices=Currency.choices, default=Currency.THB)
     exchange_rate = models.DecimalField(
         _("exchange rate (THB per 1 KRW)"), max_digits=12, decimal_places=6, default=1,
@@ -165,11 +160,11 @@ class Entry(models.Model):
             raise ValidationError({"exchange_rate": _(
                 "1 KRW is worth less than 1 THB (about 0.025). Did you enter THB→KRW (e.g. 40) instead?"
             )})
+        amount = getattr(self, self.AMOUNT_FIELD)
+        if amount and self.exchange_rate and to_thb(amount, self.exchange_rate) < Decimal("0.01"):
+            raise ValidationError({self.AMOUNT_FIELD: _("This is less than 0.01 THB after conversion.")})
         if self.date and self.rates_need_lookup():
-            try:
-                self.lookup_rates()
-            except ValidationError as e:
-                raise ValidationError({"date": e.messages})
+            self.lookup_rates()
 
     @classmethod
     def from_db(cls, db, field_names, values):
@@ -200,6 +195,7 @@ class Entry(models.Model):
 
 
 class ImportEntry(Entry):
+    AMOUNT_FIELD = "fob"
     supplier = models.CharField(_("supplier"), max_length=200)
     fob = money_field(_("FOB (goods price)"), validators=POSITIVE)
     freight = money_field(_("freight"), default=0, validators=NOT_NEGATIVE)
@@ -249,6 +245,7 @@ class ImportEntry(Entry):
 
 
 class SaleEntry(Entry):
+    AMOUNT_FIELD = "amount"
     class SaleType(models.TextChoices):
         DOMESTIC = "DOMESTIC", _("Domestic (Thailand)")
         EXPORT = "EXPORT", _("Export (South Korea) – VAT 0%")
@@ -276,7 +273,7 @@ class SaleEntry(Entry):
     def save(self, *args, **kwargs):
         if self.pk is None:
             if self.invoice_seq is None:
-                # ponytail: max + 1 relies on SQLite's single writer; the unique column rejects a
+                # max + 1 relies on SQLite's single writer; the unique column rejects a
                 # duplicate if two saves ever race. Use a sequence table with a lock on a busier DB.
                 self.invoice_seq = (SaleEntry.objects.aggregate(m=Max("invoice_seq"))["m"] or 0) + 1
             self.invoice_no = sale_invoice_no(self.invoice_seq)

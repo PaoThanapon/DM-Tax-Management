@@ -64,11 +64,14 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
   `EntryChange` with every old → new value, shown on the entry's page.
 - A saved rate row can be edited in Settings. If entries were already calculated with it, the page
   first shows how many (OK / Cancel) and that they are not affected: they keep their stored rate.
+  The count is entries dated from the row's date on that stored this % (a later row with the same %
+  is counted for both).
   The new rate applies to entries saved from then on.
 
 ## Input rules
 
-- FOB and sale amount > 0; freight and insurance ≥ 0; quantity ≥ 1; duty % and VAT % 0–100.
+- FOB and sale amount > 0, and still at least 0.01 THB after conversion; freight and insurance ≥ 0;
+  quantity 1 – 2,147,483,647; duty % and VAT % 0–100.
 - Attachments: PDF, JPG or PNG, at most 10 MB.
 - Imports: supplier is required, and an invoice no. may repeat across suppliers but not within one
   supplier (case-insensitive; enforced by a DB constraint).

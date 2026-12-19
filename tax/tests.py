@@ -575,3 +575,74 @@ class BugFixTests(TestCase):
     def test_invalid_month_shows_the_month_used(self):
         r = self.client.get("/imports/?month=2026-13")
         self.assertEqual(r.context["month"], f"{datetime.date.today():%Y-%m}")
+
+
+@override_settings(LANGUAGE_CODE="en")
+class ReviewFixTests(TestCase):
+    """Bugs found in the full happy / negative case review."""
+
+    def setUp(self):
+        self.album = make_album()
+        self.imp = {
+            "date": "2026-12-01", "invoice_no": "INV-1", "supplier": "S", "product": self.album.pk, "quantity": 1,
+            "currency": "THB", "exchange_rate": "1", "fob": "100000", "freight": "0", "insurance": "0", "save": "",
+        }
+
+    def test_edit_works_when_stored_file_is_gone(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            self.client.post("/imports/new/", {**self.imp, "invoice_file": SimpleUploadedFile("scan.pdf", b"%PDF")})
+            e = ImportEntry.objects.get()
+            os.remove(e.invoice_file.path)
+            r = self.client.post(f"/imports/{e.pk}/edit/", {**self.imp, "note": "n", "reason": "note"})
+            self.assertEqual(r.status_code, 302)
+
+    def test_history_logs_the_stored_file_name(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            self.client.post("/imports/new/", {**self.imp, "invoice_file": SimpleUploadedFile("scan.pdf", b"%PDF")})
+            e = ImportEntry.objects.get()
+            self.client.post(f"/imports/{e.pk}/edit/", {**self.imp, "reason": "new scan",
+                                                       "invoice_file": SimpleUploadedFile("scan.pdf", b"%PDF2")})
+            e.refresh_from_db()
+            logged = [c for c in EntryChange.objects.get().changes if c[0] == "invoice_file"][0]
+            self.assertEqual(logged[2], e.invoice_file.name)
+
+    def test_amount_rounding_to_zero_thb_is_refused(self):
+        r = self.client.post("/imports/new/", {**self.imp, "currency": "KRW", "exchange_rate": "0.025", "fob": "0.01"})
+        self.assertTrue(r.context["form"].errors.get("fob"))
+        self.assertEqual(ImportEntry.objects.count(), 0)
+
+    def test_missing_duty_rate_is_shown_on_product(self):
+        bare = Product.objects.create(sku="NEW", name="No rate yet")
+        r = self.client.post("/imports/new/", {**self.imp, "product": bare.pk})
+        self.assertTrue(r.context["form"].errors.get("product"))
+        self.assertFalse(r.context["form"].errors.get("date"))
+
+    def test_rate_count_follows_the_stored_rate(self):
+        ImportEntry.objects.create(date=datetime.date(2026, 12, 1), invoice_no="A", supplier="S", product=self.album, fob=100)
+        SaleEntry.objects.create(date=datetime.date(2026, 12, 1), product=self.album, amount=100)
+        backdated = VatRate.objects.create(rate=10, effective_from=datetime.date(2026, 12, 1))
+        self.assertEqual(VatRate.objects.get(rate=7).entry_count(), 2)
+        self.assertEqual(backdated.entry_count(), 0)
+        new_duty = DutyRate.objects.create(product=self.album, rate=20, effective_from=datetime.date(2026, 12, 1))
+        self.assertEqual(DutyRate.objects.get(rate=10).entry_count(), 1)
+        self.assertEqual(new_duty.entry_count(), 0)
+
+    def test_far_future_year_is_shown(self):
+        ImportEntry.objects.create(date=datetime.date(2150, 1, 5), invoice_no="F", supplier="S", product=self.album, fob=100)
+        r = self.client.get("/summary/year/?year=2150")
+        self.assertEqual(r.context["year"], 2150)
+        self.assertEqual(r.context["total"]["imports"], 1)
+
+    def test_csv_sale_type_is_not_translated(self):
+        SaleEntry.objects.create(date=datetime.date(2026, 12, 1), product=self.album, amount=100, sale_type="EXPORT")
+        self.client.cookies["django_language"] = "th"
+        text = self.client.get("/summary/csv/?month=2026-12").content.decode("utf-8-sig")
+        self.assertIn(",EXPORT,", text)
+
+    def test_quantity_above_int32_is_refused(self):
+        r = self.client.post("/imports/new/", {**self.imp, "quantity": str(2**31)})
+        self.assertTrue(r.context["form"].errors.get("quantity"))

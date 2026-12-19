@@ -86,7 +86,7 @@ def write_monthly_csv(out, year, month):
     ])
     for e in s["sales"]:
         w.writerow([
-            e.date, e.invoice_no, e.get_sale_type_display(), e.customer, e.product.name, e.quantity,
+            e.date, e.invoice_no, e.sale_type, e.customer, e.product.name, e.quantity,
             e.currency, e.exchange_rate, e.amount_thb, e.effective_vat_rate, e.vat, e.total,
         ])
 

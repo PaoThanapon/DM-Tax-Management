@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 20:25+0700\n"
+"POT-Creation-Date: 2026-12-19 22:27+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -157,6 +157,9 @@ msgstr "Exchange rate ต้องมากกว่า 0"
 
 msgid "1 KRW is worth less than 1 THB (about 0.025). Did you enter THB→KRW (e.g. 40) instead?"
 msgstr "1 KRW มีค่าน้อยกว่า 1 THB (ประมาณ 0.025) กรอก Exchange rate กลับด้าน (THB→KRW เช่น 40) หรือเปล่า?"
+
+msgid "This is less than 0.01 THB after conversion."
+msgstr "ยอดนี้เมื่อแปลงเป็นบาทแล้วน้อยกว่า 0.01 บาท"
 
 msgid "supplier"
 msgstr "Supplier"

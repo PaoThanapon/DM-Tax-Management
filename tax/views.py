@@ -31,7 +31,7 @@ def parse_year(value):
     """'2026' -> 2026; anything else -> current year."""
     try:
         year = int(value)
-        if 2000 <= year <= 2100:
+        if 1 <= year <= 9999:
             return year
     except (TypeError, ValueError):
         pass
@@ -81,6 +81,7 @@ def _entry_form(request, kind, original):
                 return redirect(f"{kind}_detail", pk=entry.pk)
             with transaction.atomic():
                 entry.save()
+                changes = EntryChange.diff(original, entry)  # again: an upload gets its stored name on save
                 EntryChange.objects.create(
                     entry_type=kind, entry_id=entry.pk, reason=form.cleaned_data["reason"], changes=changes
                 )
