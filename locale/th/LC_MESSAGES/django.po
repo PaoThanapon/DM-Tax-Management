@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 03:06+0700\n"
+"POT-Creation-Date: 2026-12-20 03:13+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,8 +17,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-msgid "K-POP Tax Management – Settings"
-msgstr "K-POP Tax Management – Settings"
+msgid "Tax Management – Settings"
+msgstr "Tax Management – Settings"
 
 msgid "Import duty history (to change the rate, add a row with the date it takes effect)"
 msgstr "Duty rate history (เปลี่ยนอัตรา = เพิ่มแถวใหม่พร้อมวันที่เริ่มมีผล)"
@@ -317,17 +317,17 @@ msgstr "Preview"
 msgid "Save"
 msgstr "บันทึก"
 
-msgid "Name"
-msgstr "ชื่อ"
-
-msgid "Cancel"
-msgstr "ยกเลิก"
-
 msgid "Required"
 msgstr "ต้องกรอก"
 
 msgid "Preview does not save."
 msgstr "Preview ยังไม่บันทึก"
+
+msgid "Name"
+msgstr "ชื่อ"
+
+msgid "Cancel"
+msgstr "ยกเลิก"
 
 msgid "Change history"
 msgstr "Change history"

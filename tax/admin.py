@@ -5,8 +5,8 @@ from django.utils.translation import gettext_lazy as _, gettext_noop
 
 from .models import Customer, DutyRate, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, Supplier, VatRate
 
-admin.site.site_header = _("K-POP Tax Management – Settings")
-admin.site.site_title = "K-POP Tax"
+admin.site.site_header = _("Tax Management – Settings")
+admin.site.site_title = "Tax"
 admin.site.site_url = None  # replaced by the "Back to the app" link in templates/admin/base_site.html
 
 
