@@ -27,6 +27,14 @@ def parse_month(value):
         return today.year, today.month
 
 
+def parse_day(value):
+    """'2026-12-01' -> date; blank or invalid -> None."""
+    try:
+        return datetime.date.fromisoformat((value or "").strip())
+    except ValueError:
+        return None
+
+
 def parse_year(value):
     """'2026' -> 2026; anything else -> current year."""
     try:
@@ -41,21 +49,21 @@ def parse_year(value):
 def entry_list(request, kind):
     model = KINDS[kind][0]
     entries = model.objects.select_related("product")
-    month, day, q = (request.GET.get(k, "").strip() for k in ("month", "day", "q"))
-    try:
-        day = datetime.date.fromisoformat(day) if day else None
-    except ValueError:
-        day = None  # a broken date shows everything, like a broken month shows this month
-    if day:
-        entries, month = entries.filter(date=day), ""  # a day wins over a month
+    month, q = request.GET.get("month", "").strip(), request.GET.get("q", "").strip()
+    start, end = (parse_day(request.GET.get(k)) for k in ("from", "to"))
+    if start or end:
+        start, end = sorted((start or end, end or start))  # one day alone, or a range in either order
+        entries, month = entries.filter(date__range=(start, end)), ""  # a day range wins over a month
     elif month:
         year, m = parse_month(month)
         entries = entries.filter(date__year=year, date__month=m)
         month = f"{year}-{m:02d}"  # the month actually shown, also when the input was invalid
     if q:
         entries = entries.filter(invoice_no__icontains=q)
-    return render(request, f"tax/{kind}_list.html", {"entries": entries, "month": month, "day": day, "q": q,
-                                                      "filtered": bool(month or day or q)})
+    mode = "day" if start else "month" if month else ""
+    return render(request, f"tax/{kind}_list.html", {"entries": entries, "month": month, "start": start,
+                                                      "end": end if end != start else None, "q": q, "mode": mode,
+                                                      "filtered": bool(mode or q)})
 
 
 def entry_create(request, kind):

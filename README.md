@@ -28,7 +28,7 @@ Open http://127.0.0.1:8000
 |---|---|
 | Monthly summary + CSV | `/summary/` |
 | Yearly summary (12 months + total) + CSV | `/summary/year/` |
-| Imports (list / new; filter by month or day, search invoice no.) | `/imports/` |
+| Imports (list / new; filter by month or a date range, search invoice no.) | `/imports/` |
 | Sales & exports (list / new; same filters) | `/sales/` |
 | Settings: products, duty %, VAT %, customs exchange rates | `/admin/` |
 

@@ -708,23 +708,36 @@ class ListFilterTests(TestCase):
         self.assertEqual(self.shown("?q=a"), ["INV-A100", "INV-A300"])
         self.assertEqual(self.shown("?q=B2"), ["inv-b200"])
 
-    def test_day_and_day_with_search(self):
-        self.assertEqual(self.shown("?day=2026-12-01"), ["INV-A100", "inv-b200"])
-        self.assertEqual(self.shown("?day=2026-12-01&q=a"), ["INV-A100"])
+    def test_one_day_and_day_with_search(self):
+        self.assertEqual(self.shown("?from=2026-12-01"), ["INV-A100", "inv-b200"])
+        self.assertEqual(self.shown("?to=2026-12-02"), ["INV-A300"])
+        self.assertEqual(self.shown("?from=2026-12-01&q=a"), ["INV-A100"])
+
+    def test_range_either_order(self):
+        self.assertEqual(self.shown("?from=2026-12-01&to=2026-12-02"), ["INV-A100", "INV-A300", "inv-b200"])
+        self.assertEqual(self.shown("?from=2026-12-02&to=2026-12-01&q=a"), ["INV-A100", "INV-A300"])
+        r = self.client.get("/imports/?from=2026-12-02&to=2026-12-01")
+        self.assertEqual((r.context["start"], r.context["end"]), (datetime.date(2026, 12, 1), datetime.date(2026, 12, 2)))
+        self.assertEqual(r.context["mode"], "day")
 
     def test_day_wins_over_month(self):
-        r = self.client.get("/imports/?month=2026-11&day=2026-12-02")
+        r = self.client.get("/imports/?month=2026-11&from=2026-12-02")
         self.assertEqual([e.invoice_no for e in r.context["entries"]], ["INV-A300"])
         self.assertEqual(r.context["month"], "")
+
+    def test_month_still_works(self):
+        self.assertEqual(len(self.shown("?month=2026-12")), 3)
+        self.assertEqual(self.client.get("/imports/?month=2026-12").context["mode"], "month")
 
     def test_no_match_and_broken_day(self):
         r = self.client.get("/imports/?q=nothing")
         self.assertContains(r, "No matching entries.")
         self.assertContains(r, "Show all")
-        self.assertEqual(len(self.shown("?day=2026-02-31")), 3)
+        self.assertEqual(len(self.shown("?from=2026-02-31&to=nope")), 3)
+        self.assertEqual(self.client.get("/imports/").context["mode"], "")
 
     def test_sales_list_has_the_filters(self):
-        r = self.client.get("/sales/?q=K-INV&day=2026-12-01")
+        r = self.client.get("/sales/?q=K-INV&from=2026-12-01")
         self.assertContains(r, 'name="q"')
         self.assertContains(r, "No matching entries.")
 
