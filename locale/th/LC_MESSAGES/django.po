@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 02:15+0700\n"
+"POT-Creation-Date: 2026-12-20 02:40+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -188,8 +188,8 @@ msgstr "ค่าขนส่ง (Freight)"
 msgid "insurance"
 msgstr "ค่าประกันภัย (Insurance)"
 
-msgid "customs document"
-msgstr "ใบขนสินค้า (Customs doc)"
+msgid "import customs declaration"
+msgstr "ใบขนสินค้าขาเข้า (Import customs declaration)"
 
 msgid "FOB (THB)"
 msgstr "FOB (THB)"
@@ -250,6 +250,9 @@ msgstr "ยอดขาย (Amount)"
 
 msgid "Sale amount before VAT, in the chosen currency"
 msgstr "ยอดขายก่อน VAT ตาม Currency ที่เลือก"
+
+msgid "export customs declaration"
+msgstr "ใบขนสินค้าขาออก (Export customs declaration)"
 
 msgid "invoice sequence"
 msgstr "ลำดับเลข invoice"
@@ -456,8 +459,8 @@ msgstr "Invoice:"
 msgid "none"
 msgstr "ไม่มี"
 
-msgid "Customs document:"
-msgstr "Customs doc:"
+msgid "Import customs declaration:"
+msgstr "ใบขนสินค้าขาเข้า:"
 
 msgid "Note:"
 msgstr "Note:"
@@ -507,7 +510,10 @@ msgid "Landed cost"
 msgstr "Landed cost"
 
 msgid "Docs"
-msgstr "Docs"
+msgstr "เอกสาร"
+
+msgid "Import customs doc"
+msgstr "ใบขนขาเข้า"
 
 msgid "No matching entries."
 msgstr "ไม่พบรายการ"
@@ -531,8 +537,11 @@ msgstr "Export คิด VAT 0%%"
 msgid "Recorded %(created)s."
 msgstr "· บันทึกเมื่อ %(created)s"
 
+msgid "Export customs declaration:"
+msgstr "ใบขนสินค้าขาออก:"
+
 #, python-format
-msgid "No customs doc yet. It is the evidence for charging VAT 0%% on this export; attach it with Edit when it arrives."
+msgid "No export customs declaration yet. It is the evidence for charging VAT 0%% on this export; attach it with Edit when it arrives."
 msgstr "ยังไม่มีใบขนสินค้าขาออก ซึ่งเป็นหลักฐานของการคิด VAT 0%% · ได้เอกสารแล้วแนบผ่านปุ่ม แก้ไข"
 
 msgid "Back to sales"
@@ -570,12 +579,15 @@ msgstr "Export"
 msgid "Domestic"
 msgstr "Domestic"
 
-#, python-format
-msgid "No customs doc yet: needed as evidence for VAT 0%%"
-msgstr "ยังไม่มีใบขนสินค้า: ต้องใช้เป็นหลักฐาน VAT 0%%"
+msgid "Export customs doc"
+msgstr "ใบขนขาออก"
 
-msgid "Customs doc missing"
-msgstr "ยังไม่มีใบขนสินค้า"
+#, python-format
+msgid "No export customs declaration yet: needed as evidence for VAT 0%%"
+msgstr "ยังไม่มีใบขนสินค้าขาออก: ต้องใช้เป็นหลักฐาน VAT 0%%"
+
+msgid "Export customs doc missing"
+msgstr "ยังไม่มีใบขนขาออก"
 
 msgid "No sales yet."
 msgstr "ยังไม่มีรายการ Sale"
@@ -611,9 +623,9 @@ msgid "Payable to the Revenue Department"
 msgstr "ต้องจ่ายให้สรรพากร"
 
 #, python-format
-msgid "%(n)s export this month has no customs doc yet. It is the evidence for VAT 0%%; collect it before filing."
-msgid_plural "%(n)s exports this month have no customs doc yet. They are the evidence for VAT 0%%; collect them before filing."
-msgstr[0] "มี Export %(n)s รายการในเดือนนี้ที่ยังไม่มีใบขนสินค้า ซึ่งเป็นหลักฐานของ VAT 0%% · ควรเก็บให้ครบก่อนยื่นภาษี"
+msgid "%(n)s export this month has no export customs declaration yet. It is the evidence for VAT 0%%; collect it before filing."
+msgid_plural "%(n)s exports this month have no export customs declaration yet. They are the evidence for VAT 0%%; collect them before filing."
+msgstr[0] "มี Export %(n)s รายการในเดือนนี้ที่ยังไม่มีใบขนสินค้าขาออก ซึ่งเป็นหลักฐานของ VAT 0%% · ควรเก็บให้ครบก่อนยื่นภาษี"
 
 msgid "Customs value (CIF)"
 msgstr "มูลค่าศุลกากร (CIF)"
@@ -719,15 +731,3 @@ msgstr "บันทึกต่อ"
 #, python-format
 #~ msgid "You are changing or deleting a rate that is already in use (%(n)s saved entries in its period)."
 #~ msgstr "คุณกำลังแก้หรือลบอัตราที่ถูกใช้อยู่แล้ว (มีรายการที่บันทึกไว้ในช่วงของอัตรานี้ %(n)s รายการ)"
-
-#~ msgid "Saved entries keep their rates and numbers, even when edited later. Only an entry whose date or product is corrected looks up the rate again, and would then get this changed one."
-#~ msgstr "รายการที่บันทึกแล้วใช้อัตราและตัวเลขเดิม แม้ถูกแก้ไขทีหลัง ยกเว้นรายการที่แก้วันที่หรือสินค้า ระบบจะหาอัตราใหม่ และจะได้อัตราที่แก้นี้"
-
-#~ msgid "If the rate has really changed, cancel and add a new row with the date it takes effect instead."
-#~ msgstr "ถ้าอัตราเปลี่ยนจริง ให้กดยกเลิก แล้วเพิ่มแถวใหม่พร้อมวันที่เริ่มมีผลแทน"
-
-#~ msgid "Change this rate anyway?"
-#~ msgstr "ยืนยันจะแก้อัตรานี้ใช่ไหม?"
-
-#~ msgid "Saved entries keep their numbers. But if one of them is edited later, it is recalculated with the changed rate."
-#~ msgstr "ตัวเลขในรายการที่บันทึกไว้แล้วจะไม่เปลี่ยน แต่ถ้ามีการแก้รายการเหล่านั้นทีหลัง ระบบจะคำนวณใหม่ด้วยอัตราที่แก้นี้"

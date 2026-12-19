@@ -17,7 +17,7 @@
       <td>{{ e.customer }}</td><td>{{ e.product.name }}</td><td>{{ e.currency }}</td>
       <td class="num">{{ e.amount_thb|floatformat:"2g" }}</td><td class="num">{{ e.effective_vat_rate|floatformat:"-2" }}</td>
       <td class="num">{{ e.vat|floatformat:"2g" }}</td><td class="num">{{ e.total|floatformat:"2g" }}</td>
-      <td>{% if e.invoice_file %}📄{% endif %}{% if e.customs_doc %}🛃{% elif e.missing_customs_doc %}<span class="badge text-bg-warning" title="{% translate 'No customs doc yet: needed as evidence for VAT 0%' %}">⚠️ {% translate "Customs doc missing" %}</span>{% endif %}</td>
+      <td>{% if e.invoice_file %}<span class="badge text-bg-light border">📄 {% translate "Invoice" %}</span> {% endif %}{% if e.customs_doc %}<span class="badge text-bg-light border">🛃 {% translate "Export customs doc" %}</span>{% elif e.missing_customs_doc %}<span class="badge text-bg-warning" title="{% translate 'No export customs declaration yet: needed as evidence for VAT 0%' %}">⚠️ {% translate "Export customs doc missing" %}</span>{% endif %}</td>
     </tr>
   {% empty %}
     <tr><td colspan="11" class="text-muted">{% if filtered %}{% translate "No matching entries." %}{% else %}{% translate "No sales yet." %}{% endif %}</td></tr>

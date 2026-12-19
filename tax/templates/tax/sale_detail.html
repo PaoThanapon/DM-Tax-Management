@@ -8,9 +8,9 @@
 <p>{% translate "Invoice:" %} {% if e.invoice_file %}<a href="{{ e.invoice_file.url }}">{{ e.invoice_file.name }}</a>{% else %}<span class="text-muted">{% translate "none" %}</span>{% endif %}</p>
 {% if e.is_export %}
   {% if e.customs_doc %}
-    <p>{% translate "Customs document:" %} <a href="{{ e.customs_doc.url }}">{{ e.customs_doc.name }}</a></p>
+    <p>{% translate "Export customs declaration:" %} <a href="{{ e.customs_doc.url }}">{{ e.customs_doc.name }}</a></p>
   {% else %}
-    <div class="alert alert-warning">⚠️ {% translate "No customs doc yet. It is the evidence for charging VAT 0% on this export; attach it with Edit when it arrives." %}</div>
+    <div class="alert alert-warning">⚠️ {% translate "No export customs declaration yet. It is the evidence for charging VAT 0% on this export; attach it with Edit when it arrives." %}</div>
   {% endif %}
 {% endif %}
 {% if e.note %}<p>{% translate "Note:" %} {{ e.note|linebreaksbr }}</p>{% endif %}

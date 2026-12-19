@@ -8,7 +8,7 @@
 <h2 class="h6">{% translate "Documents" %}</h2>
 <ul>
   <li>{% translate "Invoice:" %} {% if e.invoice_file %}<a href="{{ e.invoice_file.url }}">{{ e.invoice_file.name }}</a>{% else %}<span class="text-muted">{% translate "none" %}</span>{% endif %}</li>
-  <li>{% translate "Customs document:" %} {% if e.customs_doc %}<a href="{{ e.customs_doc.url }}">{{ e.customs_doc.name }}</a>{% else %}<span class="text-muted">{% translate "none" %}</span>{% endif %}</li>
+  <li>{% translate "Import customs declaration:" %} {% if e.customs_doc %}<a href="{{ e.customs_doc.url }}">{{ e.customs_doc.name }}</a>{% else %}<span class="text-muted">{% translate "none" %}</span>{% endif %}</li>
 </ul>
 {% if e.note %}<p>{% translate "Note:" %} {{ e.note|linebreaksbr }}</p>{% endif %}
 {% include "tax/_history.html" %}

@@ -319,8 +319,17 @@ class ExportCustomsDocTests(TestCase):
     def test_export_without_doc_is_flagged_but_allowed(self):
         e = self.sale(sale_type="EXPORT")
         self.assertTrue(e.missing_customs_doc)
-        self.assertContains(self.client.get(f"/sales/{e.pk}/"), "No customs doc yet")
-        self.assertContains(self.client.get("/sales/"), "Customs doc missing")
+        self.assertContains(self.client.get(f"/sales/{e.pk}/"), "No export customs declaration yet")
+        self.assertContains(self.client.get("/sales/"), "Export customs doc missing")
+
+    def test_labels_name_the_direction(self):
+        self.assertContains(self.client.get("/imports/new/"), "Import customs declaration")
+        self.assertContains(self.client.get("/sales/new/"), "Export customs declaration")
+        self.sale(sale_type="EXPORT", customs_doc="customs/x.pdf")
+        ImportEntry.objects.create(date=self.day, invoice_no="I", supplier="S", product=self.album, fob=100,
+                                   freight=0, insurance=0, customs_doc="customs/y.pdf")
+        self.assertContains(self.client.get("/sales/"), "Export customs doc<")
+        self.assertContains(self.client.get("/imports/"), "Import customs doc<")
 
     def test_domestic_never_keeps_a_customs_doc(self):
         e = self.sale(customs_doc="customs/x.pdf")
@@ -330,7 +339,7 @@ class ExportCustomsDocTests(TestCase):
     def test_export_with_doc_is_not_flagged(self):
         e = self.sale(sale_type="EXPORT", customs_doc="customs/x.pdf")
         self.assertFalse(e.missing_customs_doc)
-        self.assertNotContains(self.client.get("/sales/"), "Customs doc missing")
+        self.assertNotContains(self.client.get("/sales/"), "Export customs doc missing")
 
     def test_summary_counts_exports_missing_doc(self):
         self.sale(no="E1", sale_type="EXPORT")
@@ -339,7 +348,7 @@ class ExportCustomsDocTests(TestCase):
         self.sale(no="D1")
         r = self.client.get("/summary/?month=2026-12")
         self.assertEqual(r.context["exports_missing_doc"], 2)
-        self.assertContains(r, "2 exports this month have no customs doc yet")
+        self.assertContains(r, "2 exports this month have no export customs declaration yet")
 
     def test_sale_form_has_customs_doc_field(self):
         self.assertContains(self.client.get("/sales/new/"), 'id="id_customs_doc"')

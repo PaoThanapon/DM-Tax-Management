@@ -225,7 +225,7 @@ class ImportEntry(Entry):
     fob = money_field(_("FOB (goods price)"), validators=POSITIVE)
     freight = money_field(_("freight"), default=0, validators=NOT_NEGATIVE)
     insurance = money_field(_("insurance"), default=0, validators=NOT_NEGATIVE)
-    customs_doc = document_field(_("customs document"), "customs/%Y/%m/")
+    customs_doc = document_field(_("import customs declaration"), "customs/%Y/%m/")
 
     duty_rate = rate_field(_("import duty %"), editable=False)
     # Computed in THB, stored so reports and history never depend on today's settings.
@@ -279,7 +279,7 @@ class SaleEntry(Entry):
     customer = models.CharField(_("customer"), max_length=200, blank=True)
     amount = money_field(_("amount"), validators=POSITIVE, help_text=_("Sale amount before VAT, in the chosen currency"))
     # Export declaration: the evidence for charging VAT 0%. Optional because it often arrives after the sale.
-    customs_doc = document_field(_("customs document"), "customs/%Y/%m/")
+    customs_doc = document_field(_("export customs declaration"), "customs/%Y/%m/")
     # We issue sales invoices, so the number is ours: a running sequence shown as K-INV-00001.
     # Null only for rows saved before numbering existed; they keep the number typed back then.
     invoice_seq = models.PositiveIntegerField(_("invoice sequence"), unique=True, null=True, editable=False)
