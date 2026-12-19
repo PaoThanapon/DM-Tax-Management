@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
@@ -371,6 +371,22 @@ def sale_invoice_no(seq):
 ENTRY_MODELS = {"import": ImportEntry, "sale": SaleEntry}
 
 
+def _as_text(field, value):
+    """A value as stored in the change history. Decimals get the field's places, so a typed
+    200000 is kept as 200000.00 like the saved value it replaces."""
+    if isinstance(field, models.DecimalField) and value not in (None, ""):
+        return str(Decimal(value).quantize(Decimal(1).scaleb(-field.decimal_places)))
+    return str(value)
+
+
+def _with_commas(text):
+    """'200000.00' -> '200,000.00' for display; anything that is not a number is shown as is."""
+    try:
+        return f"{Decimal(text):,}"
+    except (InvalidOperation, TypeError, ValueError):
+        return text
+
+
 class EntryChange(models.Model):
     """Audit trail: every edit of an entry, with the reason and old → new values."""
     entry_type = models.CharField(_("entry type"), max_length=10)  # "import" or "sale"
@@ -395,10 +411,13 @@ class EntryChange(models.Model):
         out = []
         for name, old, new in self.changes:
             try:
-                name = meta.get_field(name).verbose_name
+                field = meta.get_field(name)
             except FieldDoesNotExist:
-                pass  # label stored by an older version
-            out.append((name, old, new))
+                out.append((name, old, new))  # label stored by an older version
+                continue
+            if isinstance(field, models.DecimalField):
+                old, new = _with_commas(old), _with_commas(new)
+            out.append((field.verbose_name, old, new))
         return out
 
     @staticmethod
@@ -411,5 +430,5 @@ class EntryChange(models.Model):
                 continue
             if getattr(old, f.attname) == getattr(new, f.attname):  # Decimal("1") == Decimal("1.000000")
                 continue
-            rows.append([f.name, str(getattr(old, f.name)), str(getattr(new, f.name))])
+            rows.append([f.name, _as_text(f, getattr(old, f.name)), _as_text(f, getattr(new, f.name))])
         return rows

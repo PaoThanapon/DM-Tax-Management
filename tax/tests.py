@@ -211,7 +211,7 @@ class EditTests(TestCase):
         change = EntryChange.objects.get()
         self.assertEqual((change.entry_type, change.entry_id, change.reason), ("import", self.entry.pk, "Freight bill was 20,000"))
         fields = {row[0]: (row[1], row[2]) for row in change.changes}
-        self.assertEqual(fields["freight"], ("10000.00", "20000"))
+        self.assertEqual(fields["freight"], ("10000.00", "20000.00"))
         self.assertEqual(fields["cif"], ("111000.00", "121000.00"))
         self.assertNotIn("exchange_rate", fields)  # "1" vs "1.000000" is not a change
         self.assertContains(r, "Freight bill was 20,000")
@@ -796,6 +796,20 @@ class MoneyInputTests(TestCase):
         self.assertContains(r, "data-currency-tag>KRW<")
         self.assertContains(r, "all three are converted to THB")
         self.assertContains(self.client.get("/sales/new/"), "data-currency-tag>THB<")
+
+    def test_history_keeps_places_and_shows_commas(self):
+        self.client.post("/imports/new/", {**self.form, "save": ""})
+        e = ImportEntry.objects.get()
+        self.client.post(f"/imports/{e.pk}/edit/", {**self.form, "fob": "200,000", "reason": "price fix", "save": ""})
+        change = EntryChange.objects.get()
+        self.assertIn(["fob", "100000.00", "200000.00"], change.changes)  # stored like the saved value
+        self.assertIn(("FOB (goods price)", "100,000.00", "200,000.00"), change.rows)
+        r = self.client.get(f"/imports/{e.pk}/")
+        self.assertContains(r, '<td class="text-danger">100,000.00</td><td class="text-success">200,000.00</td>')
+        old = EntryChange.objects.create(entry_type="import", entry_id=e.pk, reason="old row",
+                                         changes=[["fob", "1", "2000"], ["note", "a", "b"], ["gone", "x", "y"]])
+        self.assertEqual(old.rows[0][1:], ("1", "2,000"))   # rows saved before this fix get commas too
+        self.assertEqual(old.rows[1][1:], ("a", "b"))       # text is shown as is
 
     def test_quantity_takes_commas(self):
         self.client.post("/imports/new/", {**self.form, "quantity": "1,200", "save": ""})
