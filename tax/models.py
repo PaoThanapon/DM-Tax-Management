@@ -142,7 +142,8 @@ class DutyRate(models.Model):
         """Saved imports that stored this rate (shown before the row is changed).
         Matched by value from the row's date on: a later row with the same % is counted for both."""
         return ImportHead.objects.filter(
-            lines__product_id=self.product_id, date__gte=self.effective_from, lines__duty_rate=self.rate
+            lines__product_id=self.product_id, date__gte=self.effective_from, lines__duty_rate=self.rate,
+            voided_at=None,
         ).distinct().count()
 
 
@@ -168,7 +169,7 @@ class VatRate(models.Model):
     def entry_count(self):
         """Saved imports and sales that stored this rate (matched as in DutyRate.entry_count)."""
         return sum(
-            m.objects.filter(date__gte=self.effective_from, vat_rate=self.rate).count()
+            m.objects.filter(date__gte=self.effective_from, vat_rate=self.rate, voided_at=None).count()
             for m in (ImportHead, SaleHead)
         )
 
@@ -542,7 +543,9 @@ class EntryChange(models.Model):
             label = None
             if name.startswith("line:"):  # "line:2:fob": a field of the invoice's 2nd product line
                 _tag, n, name = name.split(":", 2)
-                label = _("Line %(n)s") % {"n": n}
+                # A line's fields are never blank, so a blank side means the whole line came or went.
+                label = (_("Line %(n)s (removed)") if new in ("", "None") else
+                         _("Line %(n)s (added)") if old in ("", "None") else _("Line %(n)s")) % {"n": n}
             try:
                 # Fields that moved to the lines (product, fob, ...) still have a label for old history.
                 field = meta.get_field(name) if label is None and name in {f.name for f in meta.get_fields()} \

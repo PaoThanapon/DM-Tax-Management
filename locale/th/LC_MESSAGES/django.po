@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 06:31+0700\n"
+"POT-Creation-Date: 2026-12-20 06:35+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -380,6 +380,14 @@ msgstr "ยกเลิกแล้ว"
 
 msgid "status"
 msgstr "สถานะ"
+
+#, python-format
+msgid "Line %(n)s (removed)"
+msgstr "สินค้าที่ %(n)s (ลบออก)"
+
+#, python-format
+msgid "Line %(n)s (added)"
+msgstr "สินค้าที่ %(n)s (เพิ่มใหม่)"
 
 #, python-format
 msgid "Line %(n)s"

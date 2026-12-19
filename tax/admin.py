@@ -1,6 +1,7 @@
 from django import forms
 from django.utils import timezone
 from django.contrib import admin
+from django.db import models
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group, User
 from django.utils.translation import gettext_lazy as _, gettext_noop
@@ -60,10 +61,14 @@ class ProductAdmin(SettingsAdmin):
     search_fields = ["sku", "name"]
     inlines = [DutyRateInline]
 
+    def get_queryset(self, request):
+        # The rates in force today, newest first, fetched for all listed products in one query.
+        return super().get_queryset(request).prefetch_related(models.Prefetch(
+            "duty_rates", DutyRate.objects.filter(effective_from__lte=timezone.localdate()), to_attr="past_rates"))
+
     @admin.display(description=_("current import duty %"))
     def current_duty_rate(self, obj):
-        latest = obj.duty_rates.filter(effective_from__lte=timezone.localdate()).first()  # not a future row
-        return latest.rate if latest else "-"
+        return obj.past_rates[0].rate if obj.past_rates else "-"  # not a future row
 
 
 @admin.register(VatRate)

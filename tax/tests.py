@@ -1495,7 +1495,7 @@ class MultiProductTests(TestCase):
         self.assertEqual(e.lines.first().pk, first.pk)  # the saved line was updated, not replaced
         rows = EntryChange.objects.get().rows
         self.assertIn(("Line 1 · FOB (goods price)", "100,000.00", "60,000.00"), rows)
-        self.assertIn(("Line 2 · product", "–", "HOD – Hoodie"), rows)
+        self.assertIn(("Line 2 (added) · product", "–", "HOD – Hoodie"), rows)
 
         version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
         second = e.lines.last()
@@ -1507,7 +1507,7 @@ class MultiProductTests(TestCase):
         e.refresh_from_db()
         self.assertEqual(e.lines.count(), 1)
         self.assertEqual((e.cif, e.duty), (71000, 7100))  # all freight and insurance now on the one product
-        self.assertIn(("Line 2 · product", "HOD – Hoodie", "–"), EntryChange.objects.first().rows)
+        self.assertIn(("Line 2 (removed) · product", "HOD – Hoodie", "–"), EntryChange.objects.first().rows)
 
     def _two_line_import(self):
         e = make_import(date=datetime.date(2026, 12, 1), invoice_no="INV-M", supplier=sup("S"), freight=100,
@@ -1569,6 +1569,44 @@ class MultiProductTests(TestCase):
         r = self.client.post("/imports/new/", {**self.head, "currency": "KRW", "exchange_rate": "abc",
                                                **self.lines((self.album.pk, "1", "1000")), "save": ""})
         self.assertEqual(r.context["form"].errors["exchange_rate"], ["Enter a number."])
+
+    def test_rate_usage_leaves_out_voided_imports(self):
+        e, _lines = self._two_line_import()
+        rate = DutyRate.objects.get(product=self.album)
+        self.assertEqual(rate.entry_count(), 1)
+        ImportHead.objects.filter(pk=e.pk).update(voided_at=timezone.now())
+        self.assertEqual(rate.entry_count(), 0)
+        self.assertEqual(VatRate.objects.get().entry_count(), 0)
+
+    def test_invoice_no_taken_during_the_edit_is_a_form_error(self):
+        from unittest import mock
+        from django.db import IntegrityError
+        e, (a, b) = self._two_line_import()
+        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
+        with mock.patch.object(ImportHead, "save_with_lines", side_effect=IntegrityError("unique")):
+            r = self.client.post(f"/imports/{e.pk}/edit/", {**self.head, "invoice_no": "INV-NEW", "version": version,
+                                 "reason": "x", "save": "",
+                                 **self.lines({"id": a.pk, "product": self.album.pk, "quantity": "1", "fob": "1000"},
+                                              {"id": b.pk, "product": self.hoodie.pk, "quantity": "1", "fob": "1000"}, initial=2)})
+        self.assertContains(r, "This supplier already has an import with this invoice no.")
+        e.refresh_from_db()
+        self.assertEqual((e.invoice_no, e.version), ("INV-M", version))  # nothing saved, version not used up
+        self.assertFalse(EntryChange.objects.exists())
+
+    def test_admin_product_list_does_not_query_per_product(self):
+        from django.contrib.auth.models import User
+        User.objects.create_superuser("boss", password="pw-12345678")
+        self.client.login(username="boss", password="pw-12345678")
+        self.client.get("/admin/tax/product/")
+        for i in range(5):
+            p = Product.objects.create(sku=f"X{i}", name=f"X{i}")
+            DutyRate.objects.create(product=p, rate=5, effective_from=datetime.date(2000, 1, 1))
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as few:
+            r = self.client.get("/admin/tax/product/")
+        self.assertContains(r, "30")  # hoodie's rate shows
+        self.assertLessEqual(len(few), 7)  # was one more query per product (12 here)
 
     def test_no_lock_for_a_missing_entry(self):
         self.assertEqual(self.client.post("/imports/99999/lock/").status_code, 404)

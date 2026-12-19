@@ -4,6 +4,8 @@ Safe to run more than once (entries are matched by invoice number).
 """
 import datetime
 
+from django.utils import timezone
+
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
@@ -42,7 +44,7 @@ class Command(BaseCommand):
                 currency="KRW", effective_from=start, defaults={"import_rate": imp, "export_rate": exp}
             )
 
-        today = datetime.date.today()
+        today = timezone.localdate()  # Bangkok date, not the server clock's
         this_month = today.replace(day=1)
         last_month = (this_month - datetime.timedelta(days=1)).replace(day=1)
 

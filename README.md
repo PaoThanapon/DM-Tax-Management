@@ -73,7 +73,9 @@ Several products on one import: freight and insurance are for the whole shipment
 shared over the lines **in proportion to each line's FOB** (in THB), the satang left over going to
 the lines with the largest remainders so the shares add up exactly. Each line then gets its own
 CIF, duty at its own product's rate and VAT; the invoice totals are the sums of the lines. A sale
-converts each line and charges VAT once on the invoice total.
+converts each line and charges VAT once on the invoice total. Each line's FOB is converted to THB
+and rounded on its own (it is that product's customs value), so a KRW invoice's THB total is the sum
+of the rounded lines and can differ by a satang from converting the KRW total in one go.
 
 Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
 → CIF 111,000 · duty 11,100 · VAT 8,547 · total 19,647
@@ -130,7 +132,9 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
     is locked", and two sales saved at once get consecutive invoice numbers.
   - Known limits: the edit lock belongs to a browser, not a tab (no login yet), and opening the edit
     page (a GET) takes it. Preview and Save look rates up separately, so a rate changed in Settings
-    in between shows up only after saving. A file uploaded by a save that then fails stays in `media/`.
+    in between shows up only after saving. A file uploaded by a save that then fails stays in `media/`. A file that an edit replaces or drops
+  (a new invoice scan; an export changed to domestic loses its export declaration) also stays in
+  `media/` on purpose: the change history names it as the old value, so the evidence is kept.
 - Migrations cannot be reversed past 0018 (head/detail) once the database has entries: an invoice
   with several products has no single-product form to go back to. (0014, typed supplier/customer
   names into rows, has no way back either.) Back up `db.sqlite3` before migrating.

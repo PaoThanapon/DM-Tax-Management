@@ -211,24 +211,33 @@ def _entry_form(request, kind, original, blocked=False):
                 EditLock.release(kind, entry.pk, editor_id(request))
                 messages.info(request, _("Nothing changed."))
                 return redirect(f"{kind}_detail", pk=entry.pk)
-            with transaction.atomic():
-                # Claim the version in one statement: of two saves of the same form only one gets 1 row
-                # back, and a save from a form opened before a newer edit / void gets 0.
-                if not model.objects.filter(pk=entry.pk, version=original.version, voided_at=None).update(version=F("version") + 1):
+            try:
+                with transaction.atomic():
+                    # Claim the version in one statement: of two saves of the same form only one gets 1 row
+                    # back, and a save from a form opened before a newer edit / void gets 0.
+                    claimed = model.objects.filter(pk=entry.pk, version=original.version, voided_at=None).update(
+                        version=F("version") + 1)
+                    if claimed:
+                        entry.version = original.version + 1
+                        # Only the form's fields and what is computed from them: never the void columns.
+                        entry.save_with_lines(lines, removed, update_fields=[
+                            f.name for f in model._meta.concrete_fields if f.name not in NOT_EDITED])
+                        # Again after saving: an upload gets its stored name on save.
+                        changes = EntryChange.diff(original, entry) + line_changes
+                        EntryChange.objects.create(
+                            entry_type=kind, entry_id=entry.pk, reason=form.cleaned_data["reason"], changes=changes)
+                        EditLock.release(kind, entry.pk, editor_id(request))
+            except IntegrityError:
+                if kind != "import":
+                    raise
+                # Another import of this supplier took the invoice no. after this form was checked.
+                form.add_error("invoice_no", model._meta.constraints[0].violation_error_message)
+            else:
+                if not claimed:
                     messages.error(request, STALE_MSG)
                     return _entry_form(request, kind, original, blocked=True)
-                entry.version = original.version + 1
-                # Only the form's fields and what is computed from them: never the void columns.
-                entry.save_with_lines(lines, removed, update_fields=[
-                    f.name for f in model._meta.concrete_fields if f.name not in NOT_EDITED])
-                # Again after saving: an upload gets its stored name on save.
-                changes = EntryChange.diff(original, entry) + line_changes
-                EntryChange.objects.create(
-                    entry_type=kind, entry_id=entry.pk, reason=form.cleaned_data["reason"], changes=changes
-                )
-                EditLock.release(kind, entry.pk, editor_id(request))
-            messages.success(request, _("Saved. %(n)d value(s) changed; see the change history below.") % {"n": len(changes)})
-            return redirect(f"{kind}_detail", pk=entry.pk)
+                messages.success(request, _("Saved. %(n)d value(s) changed; see the change history below.") % {"n": len(changes)})
+                return redirect(f"{kind}_detail", pk=entry.pk)
     elif request.method == "GET" and original is None:
         form.initial.setdefault("date", timezone.localdate())
 
