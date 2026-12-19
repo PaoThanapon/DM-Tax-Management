@@ -1,3 +1,5 @@
+from decimal import Decimal, InvalidOperation
+
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
@@ -12,6 +14,29 @@ class EntryForm(forms.ModelForm):
             field.widget.attrs.setdefault("class", css)
 
 
+class MoneyInput(forms.TextInput):
+    """Text box (a number box cannot show commas) that shows money as 1,234,567.50."""
+
+    def __init__(self):
+        super().__init__(attrs={"inputmode": "decimal", "data-money": ""})
+
+    def format_value(self, value):
+        try:
+            return f"{Decimal(str(value).replace(',', '')):,}"
+        except InvalidOperation:
+            return super().format_value(value)  # blank, or the invalid text the user typed
+
+
+class MoneyField(forms.DecimalField):
+    """Accepts 1,000.50 as well as 1000.50."""
+    widget = MoneyInput
+    money = True  # the form template adds the currency tag
+
+    def to_python(self, value):
+        return super().to_python(value.replace(",", "").strip() if isinstance(value, str) else value)
+
+
+SAME_CURRENCY = _("FOB, freight and insurance use the same currency and rate; all three are converted to THB.")
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
 NOTE = forms.Textarea(attrs={"rows": 2})
 QTY = forms.NumberInput(attrs={"min": 1})
@@ -25,6 +50,8 @@ class ImportEntryForm(EntryForm):
             "fob", "freight", "insurance", "invoice_file", "customs_doc", "note",
         ]
         widgets = {"date": DATE, "note": NOTE, "quantity": QTY}
+        field_classes = {"fob": MoneyField, "freight": MoneyField, "insurance": MoneyField}
+        help_texts = {"fob": SAME_CURRENCY}
 
 
 class SaleEntryForm(EntryForm):
@@ -36,6 +63,7 @@ class SaleEntryForm(EntryForm):
             "currency", "exchange_rate", "amount", "invoice_file", "customs_doc", "note",
         ]
         widgets = {"date": DATE, "note": NOTE, "quantity": QTY}
+        field_classes = {"amount": MoneyField}
 
 
 class EditMixin(forms.Form):

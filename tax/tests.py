@@ -753,3 +753,38 @@ class ListFilterTests(TestCase):
         self.assertContains(r, 'name="q"')
         self.assertContains(r, "No matching entries.")
 
+
+@override_settings(LANGUAGE_CODE="en")
+class MoneyInputTests(TestCase):
+    """Money boxes take and show thousands commas and name the chosen currency."""
+
+    def setUp(self):
+        self.album = make_album()
+        self.form = {
+            "date": "2026-12-01", "invoice_no": "INV-1", "supplier": "S", "product": self.album.pk, "quantity": 1,
+            "currency": "THB", "exchange_rate": "1", "fob": "100,000", "freight": "10,000", "insurance": "1,000",
+        }
+
+    def test_commas_are_accepted(self):
+        self.assertContains(self.client.post("/imports/new/", {**self.form, "preview": ""}), "111,000.00")
+        self.client.post("/imports/new/", {**self.form, "save": ""})
+        self.assertEqual(ImportEntry.objects.get().fob, 100000)
+        sale = {"date": "2026-12-01", "sale_type": "DOMESTIC", "customer": "C", "product": self.album.pk,
+                "quantity": 1, "currency": "THB", "exchange_rate": "1", "amount": "1,234.50", "save": ""}
+        self.client.post("/sales/new/", sale)
+        self.assertEqual(SaleEntry.objects.get().amount, D("1234.50"))
+
+    def test_bad_text_is_an_error_and_kept(self):
+        r = self.client.post("/imports/new/", {**self.form, "fob": "1,0a0", "save": ""})
+        self.assertFalse(ImportEntry.objects.exists())
+        self.assertContains(r, "Enter a number.")
+        self.assertContains(r, 'value="1,0a0"')
+
+    def test_form_shows_commas_and_currency(self):
+        self.client.post("/imports/new/", {**self.form, "currency": "KRW", "exchange_rate": "0.0255", "save": ""})
+        r = self.client.get(f"/imports/{ImportEntry.objects.get().pk}/edit/")
+        self.assertContains(r, 'value="100,000.00"')
+        self.assertContains(r, "data-currency-tag>KRW<")
+        self.assertContains(r, "all three are converted to THB")
+        self.assertContains(self.client.get("/sales/new/"), "data-currency-tag>THB<")
+

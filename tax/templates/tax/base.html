@@ -60,6 +60,22 @@
     day.addEventListener("change", fill);
   }
 
+  // Money boxes: the tag after each box shows the chosen currency.
+  const tags = document.querySelectorAll("[data-currency-tag]");
+  if (cur) cur.addEventListener("change", () => tags.forEach((t) => (t.textContent = cur.value)));
+
+  // Money boxes: thousands commas while typing (the server accepts them); the caret stays after the same digit.
+  document.querySelectorAll("input[data-money]").forEach((el) => el.addEventListener("input", () => {
+    const before = el.value.slice(0, el.selectionStart).replace(/[^\d.]/g, "").length;
+    let [int, ...dec] = el.value.replace(/[^\d.]/g, "").split(".");
+    const zeros = int.length - (int.replace(/^0+(?=\d)/, "")).length;  // typing after the default 0
+    int = int.slice(zeros);
+    el.value = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (dec.length ? "." + dec.join("") : "");
+    let pos = 0;
+    for (let seen = 0; pos < el.value.length && seen < before - zeros; pos++) if (el.value[pos] !== ",") seen++;
+    el.setSelectionRange(pos, pos);
+  }));
+
   // Sales: the customs document (export declaration) is only asked for exports.
   const st = document.getElementById("id_sale_type"), doc = document.getElementById("id_customs_doc");
   function syncDoc() { doc.closest("div").hidden = st.value !== "EXPORT"; }

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 02:40+0700\n"
+"POT-Creation-Date: 2026-12-20 02:43+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -64,6 +64,9 @@ msgstr "กลุ่มผู้ใช้ (Groups)"
 
 msgid "Tax"
 msgstr "ภาษี (Tax)"
+
+msgid "FOB, freight and insurance use the same currency and rate; all three are converted to THB."
+msgstr "FOB, ค่าขนส่ง และค่าประกัน ใช้สกุลเงินและ rate เดียวกัน · ระบบแปลงเป็น THB ทั้ง 3 ช่อง"
 
 msgid "Reason for this change"
 msgstr "เหตุผลที่แก้ไข (Reason)"
