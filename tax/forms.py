@@ -30,12 +30,12 @@ class MoneyInput(forms.TextInput):
 
 
 THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
-PLAIN_NUMBER = re.compile(r"\d[\d,]*(\.\d*)?|\.\d+")
+PLAIN_NUMBER = re.compile(r"(\d{1,3}(,\d{3})+|\d+)(\.\d*)?|\.\d+")  # commas only as thousands separators
 
 
 def plain_number(field, value):
-    """'1,234.50' or '๑,๒๓๔' -> '1234.50'. Only digits, commas and one point are a number here:
-    '1e3' or '1_000' would be read as 1000 by Python, so they are refused instead."""
+    """'1,234.50' or '๑,๒๓๔' -> '1234.50'. Only digits, thousands commas and one point are a number
+    here: '1e3' or '1_000' would be read as 1000 by Python and '1,50' as 150, so they are refused."""
     if not isinstance(value, str):
         return value
     value = value.strip().translate(THAI_DIGITS)

@@ -96,7 +96,17 @@ def entry_edit(request, kind, pk):
         return render(request, "tax/locked.html", {"e": entry, "kind": kind, "lock": other}, status=423)
     if other:  # the page was left open past the lock's time and someone else took the entry
         messages.error(request, _("Not saved: someone else is editing this entry now. Your changes are still in the form; save again when they are done."))
+    elif request.method == "POST" and request.POST.get("version") != str(entry_version(kind, pk)):
+        # Someone saved (or voided) the entry after this form was opened, e.g. while this page sat
+        # past its lock: saving the old form would silently undo their change.
+        other = True
+        messages.error(request, _("Not saved: someone else saved this entry after you opened the form. Your changes are still in the form; open the entry again to see theirs."))
     return _entry_form(request, kind, entry, blocked=bool(other))
+
+
+def entry_version(kind, pk):
+    """Changes with every saved edit, void or restore of the entry: the newest history row's id."""
+    return EntryChange.objects.filter(entry_type=kind, entry_id=pk).order_by("-id").values_list("id", flat=True).first() or 0
 
 
 def editor_id(request):
@@ -116,14 +126,20 @@ def entry_void(request, kind, pk, restore=False):
     if not reason:
         messages.error(request, _("Please give a reason."))
         return redirect(f"{kind}_detail", pk=pk)
+    if len(reason) > 500:
+        messages.error(request, _("Please keep the reason under 500 characters."))
+        return redirect(f"{kind}_detail", pk=pk)
     me = editor_id(request)
     if EditLock.take(kind, pk, me):
         messages.error(request, _("Someone else is editing this entry now. Try again when they are done."))
         return redirect(f"{kind}_detail", pk=pk)
     try:
         with transaction.atomic():
-            model.objects.filter(pk=pk).update(voided_at=None if restore else timezone.now(),
-                                               void_reason="" if restore else reason)
+            # Only from the state checked above, so a double click logs one change, not two.
+            done = model.objects.filter(pk=pk, voided_at__isnull=not restore).update(
+                voided_at=None if restore else timezone.now(), void_reason="" if restore else reason)
+            if not done:
+                return redirect(f"{kind}_detail", pk=pk)
             EntryChange.objects.create(entry_type=kind, entry_id=pk, reason=reason, changes=[
                 ["status", "voided", "active"] if restore else ["status", "active", "voided"]])
         messages.success(request, _("Restored.") if restore else _("Voided. It no longer counts in any total or report."))
@@ -186,7 +202,8 @@ def _entry_form(request, kind, original, blocked=False):
         form.initial.setdefault("date", timezone.localdate())
 
     return render(request, f"tax/{kind}_form.html", {
-        "form": form, "preview": preview, "original": original, "kind": kind, "fx": customs_rates(kind),
+        "form": form, "preview": preview, "original": original, "kind": kind,
+        "version": request.POST.get("version") or (entry_version(kind, original.pk) if original else ""), "fx": customs_rates(kind),
         "party_msgs": {"existed": _("This name already exists, so it was picked."),
                        "failed": _("Could not add the name. Please try again.")},
         "lock_msg": _("Someone else took over this entry; your changes cannot be saved. Copy them, then reload the page.") if original else "",

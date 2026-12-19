@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 03:57+0700\n"
+"POT-Creation-Date: 2026-12-20 04:35+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -809,8 +809,14 @@ msgstr "รายการนี้ถูกยกเลิกแล้ว จ�
 msgid "Not saved: someone else is editing this entry now. Your changes are still in the form; save again when they are done."
 msgstr "ยังไม่ได้บันทึก: ตอนนี้มีคนอื่นกำลังแก้ไขรายการนี้อยู่ ข้อมูลที่คุณกรอกยังอยู่ในฟอร์ม กดบันทึกอีกครั้งเมื่อเขาแก้เสร็จ"
 
+msgid "Not saved: someone else saved this entry after you opened the form. Your changes are still in the form; open the entry again to see theirs."
+msgstr "ยังไม่ได้บันทึก: มีคนอื่นบันทึกรายการนี้หลังจากที่คุณเปิดฟอร์ม ข้อมูลที่คุณกรอกยังอยู่ในฟอร์ม ให้เปิดรายการใหม่เพื่อดูสิ่งที่เขาแก้ก่อน"
+
 msgid "Please give a reason."
 msgstr "กรุณากรอกเหตุผล"
+
+msgid "Please keep the reason under 500 characters."
+msgstr "กรุณากรอกเหตุผลไม่เกิน 500 ตัวอักษร"
 
 msgid "Someone else is editing this entry now. Try again when they are done."
 msgstr "ตอนนี้มีคนอื่นกำลังแก้ไขรายการนี้อยู่ ลองอีกครั้งเมื่อเขาแก้เสร็จ"

@@ -480,18 +480,23 @@ class EditLock(models.Model):
     def take(cls, kind, pk, holder):
         """Take or renew the lock. Returns None when it is ours, else the other browser's lock.
         Each step is one UPDATE or INSERT, so two browsers can never both get it."""
-        now = timezone.now()
         mine = cls.objects.filter(entry_type=kind, entry_id=pk)
-        if mine.filter(holder=holder).update(expires_at=now + cls.LOCK_TTL):
-            return None  # renewed
-        if mine.filter(expires_at__lte=now).update(holder=holder, since=now, expires_at=now + cls.LOCK_TTL):
-            return None  # the last holder's lock ran out
-        try:
-            with transaction.atomic():  # a savepoint, so a clash does not spoil an outer transaction
-                cls.objects.create(entry_type=kind, entry_id=pk, holder=holder, since=now, expires_at=now + cls.LOCK_TTL)
-            return None
-        except IntegrityError:
-            return mine.first()  # someone else holds it
+        for _try in range(2):
+            now = timezone.now()
+            if mine.filter(holder=holder).update(expires_at=now + cls.LOCK_TTL):
+                return None  # renewed
+            if mine.filter(expires_at__lte=now).update(holder=holder, since=now, expires_at=now + cls.LOCK_TTL):
+                return None  # the last holder's lock ran out
+            try:
+                with transaction.atomic():  # a savepoint, so a clash does not spoil an outer transaction
+                    cls.objects.create(entry_type=kind, entry_id=pk, holder=holder, since=now, expires_at=now + cls.LOCK_TTL)
+                return None
+            except IntegrityError:
+                other = mine.first()
+                if other:
+                    return other  # someone else holds it
+                # released between our INSERT and this read: try once more
+        return cls(entry_type=kind, entry_id=pk, holder="", since=timezone.now(), expires_at=timezone.now())  # busy
 
     @classmethod
     def release(cls, kind, pk, holder):

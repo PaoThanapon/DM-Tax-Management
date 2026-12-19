@@ -45,6 +45,12 @@ class SaleTaxTests(SimpleTestCase):
         self.assertEqual(r.total, D("1000.00"))
 
 
+def post_edit(client, url, data, **kw):
+    """Save an edit the way a browser does: open the form first, then send it back with its version."""
+    version = client.get(url).context["version"]
+    return client.post(url, {**data, "version": version}, **kw)
+
+
 def sup(name):
     return Supplier.objects.get_or_create(name=name)[0]
 
@@ -201,13 +207,13 @@ class EditTests(TestCase):
         }
 
     def test_edit_needs_a_reason(self):
-        r = self.client.post(self.url, {**self.form, "fob": "200000", "save": ""})
+        r = post_edit(self.client, self.url, {**self.form, "fob": "200000", "save": ""})
         self.assertFormError(r.context["form"], "reason", "This field is required.")
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.fob, 100000)
 
     def test_edit_recalculates_and_records_history(self):
-        r = self.client.post(self.url, {**self.form, "freight": "20000", "reason": "Freight bill was 20,000", "save": ""}, follow=True)
+        r = post_edit(self.client, self.url, {**self.form, "freight": "20000", "reason": "Freight bill was 20,000", "save": ""}, follow=True)
         self.entry.refresh_from_db()
         self.assertEqual((self.entry.cif, self.entry.total_tax), (121000, 21417))  # duty 12,100 + VAT 133,100 x 7% = 9,317
         change = EntryChange.objects.get()
@@ -219,7 +225,7 @@ class EditTests(TestCase):
         self.assertContains(r, "Freight bill was 20,000")
 
     def test_no_change_writes_no_history(self):
-        self.client.post(self.url, {**self.form, "reason": "just checking", "save": ""})
+        post_edit(self.client, self.url, {**self.form, "reason": "just checking", "save": ""})
         self.assertEqual(EntryChange.objects.count(), 0)
 
     def test_preview_on_edit_saves_nothing(self):
@@ -583,10 +589,10 @@ class StoredRatesTests(TestCase):
         form = {"date": "2026-12-01", "invoice_no": "I", "supplier": sup("S").pk, "product": self.album.pk, "quantity": 1,
                 "currency": "THB", "exchange_rate": "1", "fob": "100000", "freight": "20000", "insurance": "1000",
                 "reason": "freight bill", "save": ""}
-        self.client.post(f"/imports/{self.entry.pk}/edit/", form)
+        post_edit(self.client, f"/imports/{self.entry.pk}/edit/", form)
         e = ImportEntry.objects.get()
         self.assertEqual((e.cif, e.vat_rate), (121000, 7))  # recalculated with the stored 7%
-        self.client.post(f"/imports/{self.entry.pk}/edit/", {**form, "date": "2026-12-02", "reason": "date"})
+        post_edit(self.client, f"/imports/{self.entry.pk}/edit/", {**form, "date": "2026-12-02", "reason": "date"})
         self.assertEqual(ImportEntry.objects.get().vat_rate, 10)  # date corrected: rate looked up again
 
 
@@ -639,7 +645,7 @@ class ReviewFixTests(TestCase):
             self.client.post("/imports/new/", {**self.imp, "invoice_file": SimpleUploadedFile("scan.pdf", b"%PDF")})
             e = ImportEntry.objects.get()
             os.remove(e.invoice_file.path)
-            r = self.client.post(f"/imports/{e.pk}/edit/", {**self.imp, "note": "n", "reason": "note"})
+            r = post_edit(self.client, f"/imports/{e.pk}/edit/", {**self.imp, "note": "n", "reason": "note"})
             self.assertEqual(r.status_code, 302)
 
     def test_history_logs_the_stored_file_name(self):
@@ -648,7 +654,7 @@ class ReviewFixTests(TestCase):
         with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
             self.client.post("/imports/new/", {**self.imp, "invoice_file": SimpleUploadedFile("scan.pdf", b"%PDF")})
             e = ImportEntry.objects.get()
-            self.client.post(f"/imports/{e.pk}/edit/", {**self.imp, "reason": "new scan",
+            post_edit(self.client, f"/imports/{e.pk}/edit/", {**self.imp, "reason": "new scan",
                                                        "invoice_file": SimpleUploadedFile("scan.pdf", b"%PDF2")})
             e.refresh_from_db()
             logged = [c for c in EntryChange.objects.get().changes if c[0] == "invoice_file"][0]
@@ -823,7 +829,7 @@ class MoneyInputTests(TestCase):
     def test_history_keeps_places_and_shows_commas(self):
         self.client.post("/imports/new/", {**self.form, "save": ""})
         e = ImportEntry.objects.get()
-        self.client.post(f"/imports/{e.pk}/edit/", {**self.form, "fob": "200,000", "reason": "price fix", "save": ""})
+        post_edit(self.client, f"/imports/{e.pk}/edit/", {**self.form, "fob": "200,000", "reason": "price fix", "save": ""})
         change = EntryChange.objects.get()
         self.assertIn(["fob", "100000.00", "200000.00"], change.changes)  # stored like the saved value
         self.assertIn(("FOB (goods price)", "100,000.00", "200,000.00"), change.rows)
@@ -913,7 +919,7 @@ class PartyTests(TestCase):
         self.client.post("/sales/new/", sale)
         e = SaleEntry.objects.get()
         self.assertIsNone(e.customer)
-        self.client.post(f"/sales/{e.pk}/edit/", {**sale, "customer": cust("Busan Pop").pk, "reason": "fix"})
+        post_edit(self.client, f"/sales/{e.pk}/edit/", {**sale, "customer": cust("Busan Pop").pk, "reason": "fix"})
         self.assertIn(["customer", "", "Busan Pop"], EntryChange.objects.get().changes)
 
 
@@ -937,7 +943,7 @@ class EditLockTests(TestCase):
 
     def test_save_gives_the_lock_back(self):
         self.client.get(self.url)
-        self.client.post(self.url, {**self.form, "fob": "200,000", "reason": "fix", "save": ""})
+        post_edit(self.client, self.url, {**self.form, "fob": "200,000", "reason": "fix", "save": ""})
         self.assertFalse(EditLock.objects.exists())
         self.assertContains(self.other.get(self.url), 'name="save"')
 
@@ -958,12 +964,39 @@ class EditLockTests(TestCase):
         self.client.get(self.url)
         EditLock.objects.update(expires_at=timezone.now() - datetime.timedelta(seconds=1))
         self.other.get(self.url)
-        r = self.client.post(self.url, {**self.form, "fob": "999,999", "reason": "late", "save": ""})
+        r = self.client.post(self.url, {**self.form, "fob": "999,999", "reason": "late", "save": "", "version": "0"})
         self.assertContains(r, "Not saved: someone else is editing this entry now.")
         self.assertContains(r, 'value="999,999"')  # what was typed stays in the form
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.fob, 100000)
         self.assertFalse(EntryChange.objects.exists())
+
+    def test_stale_form_cannot_undo_a_newer_save(self):
+        """A opens the form and leaves it past the lock; B edits and saves; A's old form is refused."""
+        stale = self.client.get(self.url).context["version"]
+        EditLock.objects.update(expires_at=timezone.now() - datetime.timedelta(seconds=1))
+        post_edit(self.other, self.url, {**self.form, "fob": "5,000", "reason": "B", "save": ""})
+        self.assertFalse(EditLock.objects.exists())  # B saved and let go, so A could take the lock again
+        r = self.client.post(self.url, {**self.form, "fob": "1,000", "reason": "A", "save": "", "version": stale})
+        self.assertContains(r, "Not saved: someone else saved this entry after you opened the form.")
+        self.assertContains(r, 'value="1,000"')  # A's typing is kept
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.fob, 5000)
+        self.assertEqual(EntryChange.objects.count(), 1)
+
+    def test_take_never_claims_a_lock_it_does_not_hold(self):
+        from unittest import mock
+        EditLock.take("import", self.entry.pk, "other")
+        calls = {"n": 0}
+
+        def vanishing_first(qs):  # the holder lets go right after our INSERT fails, every time
+            calls["n"] += 1
+            return None
+        with mock.patch.object(type(EditLock.objects.none()), "first", vanishing_first):
+            got = EditLock.take("import", self.entry.pk, "me")
+        self.assertIsNotNone(got)  # reported busy, not "yours"
+        self.assertEqual(calls["n"], 2)
+        self.assertEqual(EditLock.objects.get().holder, "other")
 
     def test_preview_needs_no_lock_and_no_reason(self):
         self.other.get(self.url)
@@ -1072,6 +1105,15 @@ class VoidTests(TestCase):
         r = self.client.post("/imports/new/", {**form, "invoice_no": "INV-1"})  # still refused among active ones
         self.assertContains(r, "This supplier already has an import with this invoice no.")
 
+    def test_void_logs_once_and_reason_is_limited(self):
+        self.assertContains(self.void(self.base + "void/", "x" * 501), "Please keep the reason under 500 characters.")
+        self.void(self.base + "void/")
+        from unittest import mock
+        # A second click whose request read the entry before the first one saved: it still sees "active".
+        with mock.patch.object(ImportEntry, "is_voided", new_callable=mock.PropertyMock, return_value=False):
+            self.void(self.base + "void/")  # the conditional update finds nothing to change
+        self.assertEqual(EntryChange.objects.count(), 1)
+
     def test_not_while_someone_else_edits(self):
         other = self.client_class()
         other.get(self.base + "edit/")
@@ -1097,6 +1139,13 @@ class BugSweepTests(TestCase):
         r = self.client.post("/imports/new/", {**self.form, "fob": "๑๐๐,๐๐๐", "quantity": "๑,๒๐๐", "save": ""})
         e = ImportEntry.objects.get()
         self.assertEqual((e.fob, e.quantity), (100000, 1200))
+
+    def test_commas_only_as_thousands(self):
+        for text in ["1,50", "12,34,567", ",100"]:
+            r = self.client.post("/imports/new/", {**self.form, "fob": text, "preview": ""})
+            self.assertTrue(r.context["form"].has_error("fob", "invalid"), text)
+        r = self.client.post("/imports/new/", {**self.form, "fob": "1,234,567.5", "preview": ""})
+        self.assertFalse(r.context["form"].has_error("fob"))
 
     def test_invisible_characters_are_dropped_from_names(self):
         sup("ab")

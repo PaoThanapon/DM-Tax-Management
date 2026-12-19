@@ -89,6 +89,10 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
 - Suppliers and customers are tables (`Supplier`, `Customer`) picked from a dropdown. "+ Add" next to
   the dropdown opens a popup that adds a name without leaving the form (an existing name, in any case,
   is picked instead). Names can be renamed in Settings; one that is used by an entry cannot be deleted.
+- An edit form carries the entry's version (its newest change-history id). A save is refused, with
+  the typed values kept, if someone saved, voided or restored the entry after the form was opened.
+- Migrations can be reversed only back to 0014: 0014 turns typed supplier/customer names into rows
+  and has no way back.
 - Entries are voided, never deleted: "Void entry" asks for a reason (logged in the change history),
   keeps the entry visible but crossed out, and leaves it out of every total, summary and CSV. A voided
   sale keeps its invoice number; a voided import frees its invoice no. (the per-supplier unique rule

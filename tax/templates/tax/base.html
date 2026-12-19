@@ -89,7 +89,7 @@
 
   // Money boxes: thousands commas while typing (the server accepts them); the caret stays after the same digit.
   // Thai digits count as digits; a quantity drops what follows the point (pasted "1,200.00" is 1,200,
-  // not 120,000); a second point is ignored.
+  // not 120,000); a second point, and what follows it, is dropped.
   const thai = (t) => t.replace(/[๐-๙]/g, (d) => "๐๑๒๓๔๕๖๗๘๙".indexOf(d));
   document.querySelectorAll("input[data-money]").forEach((el) => {
     // Delete / Backspace next to a comma removes the digit beyond it (the comma itself would come back).
@@ -182,12 +182,17 @@
   // Edit page: one person edits at a time. Renew the lock every minute; if someone else got it
   // (this page was left too long), say so, since Save would be refused.
   const unlock = document.getElementById("unlock-form");
-  if (unlock) setInterval(async () => {
-    try {
-      const res = await fetch(unlock.dataset.lockUrl, { method: "POST", body: new FormData(unlock) });
-      document.querySelector("[data-lock-lost]").hidden = res.status !== 409;
-    } catch { /* offline for a moment: the next minute tries again */ }
-  }, 60000);
+  if (unlock) {
+    const beat = setInterval(async () => {
+      try {
+        const res = await fetch(unlock.dataset.lockUrl, { method: "POST", body: new FormData(unlock) });
+        if (res.status === 409) {  // lost: stay warned, and never take the lock back silently
+          document.querySelector("[data-lock-lost]").hidden = false;
+          clearInterval(beat);
+        }
+      } catch { /* offline for a moment: the next minute tries again */ }
+    }, 60000);
+  }
 
   // Buttons that open / close a <dialog> (e.g. Void entry, which asks for a reason).
   document.querySelectorAll("[data-open-dialog]").forEach((b) => b.addEventListener("click", () => {
