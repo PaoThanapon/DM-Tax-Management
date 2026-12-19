@@ -708,10 +708,13 @@ class ListFilterTests(TestCase):
         self.assertEqual(self.shown("?q=a"), ["INV-A100", "INV-A300"])
         self.assertEqual(self.shown("?q=B2"), ["inv-b200"])
 
-    def test_one_day_and_day_with_search(self):
-        self.assertEqual(self.shown("?from=2026-12-01"), ["INV-A100", "inv-b200"])
-        self.assertEqual(self.shown("?to=2026-12-02"), ["INV-A300"])
-        self.assertEqual(self.shown("?from=2026-12-01&q=a"), ["INV-A100"])
+    def test_open_ends_one_day_and_search(self):
+        self.assertEqual(self.shown("?from=2026-12-02"), ["INV-A300"])  # that day onwards
+        self.assertEqual(self.shown("?from=2026-11-30"), ["INV-A100", "INV-A300", "inv-b200"])
+        self.assertEqual(self.shown("?to=2026-12-01"), ["INV-A100", "inv-b200"])  # up to that day
+        self.assertEqual(self.shown("?from=2026-12-01&to=2026-12-01"), ["INV-A100", "inv-b200"])  # one day
+        self.assertEqual(self.shown("?to=2026-12-01&q=a"), ["INV-A100"])
+        self.assertEqual(self.client.get("/imports/?to=2026-12-01").context["mode"], "day")
 
     def test_range_either_order(self):
         self.assertEqual(self.shown("?from=2026-12-01&to=2026-12-02"), ["INV-A100", "INV-A300", "inv-b200"])
@@ -721,7 +724,7 @@ class ListFilterTests(TestCase):
         self.assertEqual(r.context["mode"], "day")
 
     def test_day_wins_over_month(self):
-        r = self.client.get("/imports/?month=2026-11&from=2026-12-02")
+        r = self.client.get("/imports/?month=2026-11&from=2026-12-02&to=2026-12-02")
         self.assertEqual([e.invoice_no for e in r.context["entries"]], ["INV-A300"])
         self.assertEqual(r.context["month"], "")
 

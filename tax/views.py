@@ -52,17 +52,22 @@ def entry_list(request, kind):
     month, q = request.GET.get("month", "").strip(), request.GET.get("q", "").strip()
     start, end = (parse_day(request.GET.get(k)) for k in ("from", "to"))
     if start or end:
-        start, end = sorted((start or end, end or start))  # one day alone, or a range in either order
-        entries, month = entries.filter(date__range=(start, end)), ""  # a day range wins over a month
+        if start and end and start > end:
+            start, end = end, start  # a range typed in reverse
+        if start:
+            entries = entries.filter(date__gte=start)  # From alone: that day onwards
+        if end:
+            entries = entries.filter(date__lte=end)  # To alone: up to that day
+        month = ""  # a date filter wins over a month
     elif month:
         year, m = parse_month(month)
         entries = entries.filter(date__year=year, date__month=m)
         month = f"{year}-{m:02d}"  # the month actually shown, also when the input was invalid
     if q:
         entries = entries.filter(invoice_no__icontains=q)
-    mode = "day" if start else "month" if month else ""
+    mode = "day" if start or end else "month" if month else ""
     return render(request, f"tax/{kind}_list.html", {"entries": entries, "month": month, "start": start,
-                                                      "end": end if end != start else None, "q": q, "mode": mode,
+                                                      "end": end, "q": q, "mode": mode,
                                                       "filtered": bool(mode or q)})
 
 

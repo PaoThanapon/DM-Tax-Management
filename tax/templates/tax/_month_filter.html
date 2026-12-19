@@ -8,11 +8,11 @@
   <span data-mode="month" class="d-flex gap-2 align-items-center">
     <input type="month" name="month" value="{{ month }}" class="form-control" style="max-width:180px" aria-label="{% translate 'Month' %}" onchange="this.form.submit()">
   </span>
-  <span data-mode="day" class="d-flex gap-2 align-items-center">
+  <span data-mode="day" class="d-flex gap-2 align-items-center" title="{% translate 'Empty From or To means no limit on that side. One day: the same date in both.' %}">
     <label class="small text-muted" for="f-from">{% translate "From" %}</label>
-    <input type="date" id="f-from" name="from" value="{{ start|date:'Y-m-d' }}" class="form-control" style="max-width:170px">
+    <input type="date" id="f-from" name="from" value="{{ start|date:'Y-m-d' }}" class="form-control" style="max-width:170px" onchange="this.form.submit()">
     <label class="small text-muted" for="f-to">{% translate "to" %}</label>
-    <input type="date" id="f-to" name="to" value="{{ end|date:'Y-m-d' }}" class="form-control" style="max-width:170px" title="{% translate 'Leave empty for one day' %}">
+    <input type="date" id="f-to" name="to" value="{{ end|date:'Y-m-d' }}" class="form-control" style="max-width:170px" onchange="this.form.submit()">
   </span>
   <input type="search" name="q" value="{{ q }}" class="form-control" style="max-width:200px" placeholder="{% translate 'Invoice no.' %}" aria-label="{% translate 'Search invoice no.' %}">
   <button class="btn btn-outline-secondary">{% translate "Search" %}</button>

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 02:11+0700\n"
+"POT-Creation-Date: 2026-12-20 02:15+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -381,14 +381,14 @@ msgstr "เดือน"
 msgid "By date"
 msgstr "วันที่"
 
+msgid "Empty From or To means no limit on that side. One day: the same date in both."
+msgstr "เว้นว่าง จาก หรือ ถึง = ไม่จำกัดฝั่งนั้น · ดูวันเดียว: ใส่วันเดียวกันทั้ง 2 ช่อง"
+
 msgid "From"
 msgstr "จาก"
 
 msgid "to"
 msgstr "ถึง"
-
-msgid "Leave empty for one day"
-msgstr "เว้นว่างไว้ถ้าต้องการวันเดียว"
 
 msgid "Invoice no."
 msgstr "เลข invoice"
