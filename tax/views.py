@@ -45,6 +45,7 @@ def entry_list(request, kind):
     if month:
         year, m = parse_month(month)
         entries = entries.filter(date__year=year, date__month=m)
+        month = f"{year}-{m:02d}"  # the month actually shown, also when the input was invalid
     return render(request, f"tax/{kind}_list.html", {"entries": entries, "month": month})
 
 

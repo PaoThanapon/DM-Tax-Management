@@ -55,11 +55,29 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
 
 - Duty % (per product) and VAT % are **histories with effective dates** (`DutyRate`, `VatRate`).
   A rate change is a new row; old rows stay.
-- On every save, an entry looks up the rates **in force on its own date** and stores them with
-  the computed THB amounts. So changing settings never changes saved entries, and correcting an
-  old entry (e.g. wrong product or date) still gets the right rates for that date.
+- A new entry looks up the rates **in force on its own date** and stores them with the computed
+  THB amounts. Later saves keep the stored rates and only recompute the amounts, unless the date
+  or product is corrected; then the rates are looked up again for the new date / product. So no
+  change in Settings (a new row, a backdated row or an edited row) ever alters a saved entry,
+  not even when that entry is edited for another reason.
 - Entries are edited in the app (`/imports/<id>/edit/`); each edit needs a reason and is stored in
   `EntryChange` with every old → new value, shown on the entry's page.
+- A saved rate row can still be edited in Settings, but the page first asks for confirmation and
+  says how many saved entries fall in that rate's period. Their stored rates stay; only an entry
+  whose date or product is corrected later would pick up the changed rate. Adding a new row is
+  the safe way.
+
+## Input rules
+
+- FOB and sale amount > 0; freight and insurance ≥ 0; quantity ≥ 1; duty % and VAT % 0–100.
+- Attachments: PDF, JPG or PNG, at most 10 MB.
+- Imports: supplier is required, and an invoice no. may repeat across suppliers but not within one
+  supplier (case-insensitive; enforced by a DB constraint).
+- Sales: we issue the invoice, so the app numbers it on save: `K-INV-00001`, `K-INV-00002`, …
+  Five digits is a minimum width, not a limit (`K-INV-99999` → `K-INV-100000`); the next number
+  comes from an integer column (`invoice_seq`), never from comparing text.
+- Future dates are allowed (useful for testing).
+- CSV downloads prefix text starting with `= + - @` with `'`, so Excel never runs it as a formula.
 
 ## Translations
 

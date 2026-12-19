@@ -1,0 +1,26 @@
+{% load i18n %}<script>
+// Saved rate rows carry data-used = entries in their period (tax/admin.py RateForm).
+// Changing or deleting such a row asks first: adding a new row is the safe way to change a rate.
+document.addEventListener("DOMContentLoaded", () => {
+  const form = document.querySelector("#content-main form");
+  if (!form) return;
+  const same = (a, b) => a.trim() === b.trim() || (a.trim() !== "" && Number(a) === Number(b));
+  const message = [
+    "{% filter escapejs %}{% blocktranslate with n='__N__' %}You are changing or deleting a rate that is already in use ({{ n }} saved entries in its period).{% endblocktranslate %}{% endfilter %}",
+    "{% filter escapejs %}{% translate 'Saved entries keep their rates and numbers, even when edited later. Only an entry whose date or product is corrected looks up the rate again, and would then get this changed one.' %}{% endfilter %}",
+    "{% filter escapejs %}{% translate 'If the rate has really changed, cancel and add a new row with the date it takes effect instead.' %}{% endfilter %}",
+    "{% filter escapejs %}{% translate 'Change this rate anyway?' %}{% endfilter %}",
+  ].join("\n\n");
+  form.addEventListener("submit", (event) => {
+    let rows = 0, entries = 0;
+    form.querySelectorAll("input[data-used]").forEach((rate) => {
+      const row = rate.closest("tr") || form;  // a duty-rate inline row, or the whole VAT form
+      const changed = [...row.querySelectorAll("input")]
+        .filter((i) => /(rate|effective_from|DELETE)$/.test(i.name))
+        .some((i) => i.type === "checkbox" ? i.checked !== i.defaultChecked : !same(i.value, i.defaultValue));
+      if (changed) { rows++; entries += Number(rate.dataset.used); }
+    });
+    if (rows && !confirm(message.replace("__N__", entries))) event.preventDefault();
+  });
+});
+</script>

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 15:49+0700\n"
+"POT-Creation-Date: 2026-12-19 20:16+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -73,6 +73,10 @@ msgstr "ต้องกรอก · เก็บไว้ใน Change history �
 
 msgid "Percent, e.g. 7 = 7%"
 msgstr "เป็น % เช่น 7 = 7%"
+
+#, python-format
+msgid "File is too large (max %(mb)d MB)."
+msgstr "ไฟล์ใหญ่เกินไป (ไม่เกิน %(mb)d MB)"
 
 msgid "THB (Baht)"
 msgstr "THB"
@@ -202,6 +206,9 @@ msgstr "Total paid at import"
 msgid "CIF + duty + import VAT: cash paid out"
 msgstr "CIF + Duty + Import VAT = เงินที่จ่ายจริง"
 
+msgid "This supplier already has an import with this invoice no."
+msgstr "supplier รายนี้มีรายการนำเข้าที่ใช้เลข invoice นี้แล้ว"
+
 msgid "import entry"
 msgstr "รายการนำเข้า (Import entry)"
 
@@ -225,6 +232,9 @@ msgstr "ยอดขาย (Amount)"
 
 msgid "Sale amount before VAT, in the chosen currency"
 msgstr "ยอดขายก่อน VAT ตาม Currency ที่เลือก"
+
+msgid "invoice sequence"
+msgstr "ลำดับเลข invoice"
 
 msgid "amount (THB)"
 msgstr "Amount (THB)"
@@ -420,8 +430,8 @@ msgstr "แก้ไข Import %(no)s"
 msgid "New import"
 msgstr "New import"
 
-msgid "Rates are looked up again for the entry's date and product. Every changed value is saved in the change history with your reason."
-msgstr "ระบบหาอัตราใหม่ตาม Date และ Product ของรายการ · ทุกค่าที่เปลี่ยนถูกเก็บใน Change history พร้อม Reason"
+msgid "The entry keeps the rates it was saved with; they are looked up again only if you change the date or product. Every changed value is saved in the change history with your reason."
+msgstr "รายการใช้อัตราภาษีเดิมที่บันทึกไว้ ระบบจะหาอัตราใหม่เฉพาะเมื่อแก้ Date หรือ Product · ทุกค่าที่เปลี่ยนถูกเก็บใน Change history พร้อม Reason"
 
 #, python-format
 msgid "Enter amounts in the invoice currency. Import duty %% comes from the product, VAT %% from the rate on the entry date; both are stored with the entry."
@@ -490,6 +500,9 @@ msgstr "New sale / Export"
 #, python-format
 msgid "Domestic sales charge VAT at the rate on the entry date. Exports to South Korea are zero-rated (VAT 0%%)."
 msgstr "Domestic คิด VAT ตามอัตราที่มีผลในวันที่ของรายการ · Export ไปเกาหลีคิด VAT 0%%"
+
+msgid "The invoice no. (K-INV-00001, K-INV-00002, …) is assigned automatically when you save."
+msgstr "ระบบออกเลข invoice (K-INV-00001, K-INV-00002, …) ให้อัตโนมัติเมื่อกดบันทึก"
 
 msgid "New sale"
 msgstr "New sale"
@@ -631,3 +644,19 @@ msgstr "ตั้งค่าระบบ (Settings)"
 
 msgid "Back to the app"
 msgstr "กลับหน้าหลัก"
+
+#, python-format
+msgid "You are changing or deleting a rate that is already in use (%(n)s saved entries in its period)."
+msgstr "คุณกำลังแก้หรือลบอัตราที่ถูกใช้อยู่แล้ว (มีรายการที่บันทึกไว้ในช่วงของอัตรานี้ %(n)s รายการ)"
+
+msgid "Saved entries keep their rates and numbers, even when edited later. Only an entry whose date or product is corrected looks up the rate again, and would then get this changed one."
+msgstr "รายการที่บันทึกแล้วใช้อัตราและตัวเลขเดิม แม้ถูกแก้ไขทีหลัง ยกเว้นรายการที่แก้วันที่หรือสินค้า ระบบจะหาอัตราใหม่ และจะได้อัตราที่แก้นี้"
+
+msgid "If the rate has really changed, cancel and add a new row with the date it takes effect instead."
+msgstr "ถ้าอัตราเปลี่ยนจริง ให้กดยกเลิก แล้วเพิ่มแถวใหม่พร้อมวันที่เริ่มมีผลแทน"
+
+msgid "Change this rate anyway?"
+msgstr "ยืนยันจะแก้อัตรานี้ใช่ไหม?"
+
+#~ msgid "Saved entries keep their numbers. But if one of them is edited later, it is recalculated with the changed rate."
+#~ msgstr "ตัวเลขในรายการที่บันทึกไว้แล้วจะไม่เปลี่ยน แต่ถ้ามีการแก้รายการเหล่านั้นทีหลัง ระบบจะคำนวณใหม่ด้วยอัตราที่แก้นี้"

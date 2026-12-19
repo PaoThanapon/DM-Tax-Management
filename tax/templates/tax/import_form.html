@@ -2,7 +2,7 @@
 {% block title %}{% if original %}{% blocktranslate with no=original.invoice_no %}Edit import {{ no }}{% endblocktranslate %}{% else %}{% translate "New import" %}{% endif %}{% endblock %}
 {% block content %}
 <h1 class="h3 mb-3">{% if original %}{% blocktranslate with no=original.invoice_no %}Edit import {{ no }}{% endblocktranslate %}{% else %}{% translate "New import" %}{% endif %}</h1>
-{% if original %}<div class="alert alert-warning">{% translate "Rates are looked up again for the entry's date and product. Every changed value is saved in the change history with your reason." %}</div>{% endif %}
+{% if original %}<div class="alert alert-warning">{% translate "The entry keeps the rates it was saved with; they are looked up again only if you change the date or product. Every changed value is saved in the change history with your reason." %}</div>{% endif %}
 <p class="text-muted">{% translate "Enter amounts in the invoice currency. Import duty % comes from the product, VAT % from the rate on the entry date; both are stored with the entry." %}</p>
 {% include "tax/_form.html" %}
 {% if preview %}

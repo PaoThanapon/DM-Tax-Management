@@ -1,3 +1,5 @@
+from django import forms
+from django.utils import timezone
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _, gettext_noop
 
@@ -8,8 +10,19 @@ admin.site.site_title = "K-POP Tax"
 admin.site.site_url = None  # replaced by the "Back to the app" link in templates/admin/base_site.html
 
 
+class RateForm(forms.ModelForm):
+    """Tags a saved rate row with how many entries fall in its period; the admin page asks
+    for confirmation before such a row is changed or deleted (admin/tax/_rate_confirm.html)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields["rate"].widget.attrs["data-used"] = self.instance.entry_count()
+
+
 class DutyRateInline(admin.TabularInline):
     model = DutyRate
+    form = RateForm
     extra = 1
     verbose_name_plural = _("Import duty history (to change the rate, add a row with the date it takes effect)")
 
@@ -22,12 +35,13 @@ class ProductAdmin(admin.ModelAdmin):
 
     @admin.display(description=_("current import duty %"))
     def current_duty_rate(self, obj):
-        latest = obj.duty_rates.first()
+        latest = obj.duty_rates.filter(effective_from__lte=timezone.localdate()).first()  # not a future row
         return latest.rate if latest else "-"
 
 
 @admin.register(VatRate)
 class VatRateAdmin(admin.ModelAdmin):
+    form = RateForm
     list_display = ["rate", "effective_from"]
 
 

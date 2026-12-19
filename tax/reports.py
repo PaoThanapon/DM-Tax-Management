@@ -8,6 +8,18 @@ from .calc import money
 from .models import ImportEntry, SaleEntry
 
 
+class SafeCsvWriter:
+    """csv.writer that keeps Excel from running typed text as a formula (CSV injection):
+    text starting with = + - @ (or a tab / CR) gets a leading apostrophe. Numbers are untouched."""
+
+    def __init__(self, out):
+        self.writer = csv.writer(out)
+
+    def writerow(self, row):
+        self.writer.writerow(["'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+                              for v in row])
+
+
 def _sums(qs, *fields):
     totals = qs.aggregate(**{f: Sum(f) for f in fields})
     # SQLite returns sums without a fixed scale; normalise to satang.
@@ -38,7 +50,7 @@ def monthly_summary(year, month):
 
 def write_monthly_csv(out, year, month):
     s = monthly_summary(year, month)
-    w = csv.writer(out)
+    w = SafeCsvWriter(out)
     w.writerow([f"Monthly tax report {year}-{month:02d}", "Amount (THB)"])
     w.writerow(["Imports (count)", s["imp"]["count"]])
     w.writerow(["Customs value (CIF)", s["imp"]["cif"]])
@@ -116,7 +128,7 @@ def yearly_summary(year):
 
 def write_yearly_csv(out, year):
     s = yearly_summary(year)
-    w = csv.writer(out)
+    w = SafeCsvWriter(out)
     w.writerow([f"Yearly tax report {year}", *(h for _, h in YEAR_COLUMNS)])
     for r in s["rows"]:
         w.writerow([r["month"].strftime("%Y-%m"), *(r[k] for k, _ in YEAR_COLUMNS)])

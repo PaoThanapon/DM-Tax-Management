@@ -49,19 +49,20 @@ class Command(BaseCommand):
                  fob=2_500_000, freight=200_000, insurance=25_000),
         ]
         sales = [
-            dict(invoice_no="SAL-DEMO-001", date=day(this_month, 8), product=p["ALB"], quantity=300,
+            dict(invoice_seq=1, date=day(this_month, 8), product=p["ALB"], quantity=300,
                  customer="Bangkok Fan Shop", amount=60_000),
-            dict(invoice_no="SAL-DEMO-002", date=day(this_month, 12), product=p["LST"], quantity=50,
+            dict(invoice_seq=2, date=day(this_month, 12), product=p["LST"], quantity=50,
                  customer="Chiang Mai K-Store", amount=45_000),
-            dict(invoice_no="EXP-DEMO-001", date=day(this_month, 15), product=p["HOD"], quantity=100,
+            dict(invoice_seq=3, date=day(this_month, 15), product=p["HOD"], quantity=100,
                  customer="Busan Pop Market", sale_type="EXPORT", currency="KRW",
                  exchange_rate="0.0248", amount=3_000_000),
-            dict(invoice_no="SAL-DEMO-003", date=day(last_month, 20), product=p["PCS"], quantity=200,
+            dict(invoice_seq=4, date=day(last_month, 20), product=p["PCS"], quantity=200,
                  customer="Bangkok Fan Shop", amount=40_000),
         ]
-        for model, rows in [(ImportEntry, imports), (SaleEntry, sales)]:
-            for row in rows:
-                model.objects.get_or_create(invoice_no=row.pop("invoice_no"), defaults=row)
+        for row in imports:
+            ImportEntry.objects.get_or_create(invoice_no=row.pop("invoice_no"), defaults=row)
+        for row in sales:  # numbered K-INV-00001 ... by SaleEntry.save()
+            SaleEntry.objects.get_or_create(invoice_seq=row.pop("invoice_seq"), defaults=row)
 
         if not User.objects.filter(username="admin").exists():
             User.objects.create_superuser("admin", password="admin")  # local demo only

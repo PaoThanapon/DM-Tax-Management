@@ -1,20 +1,56 @@
 from decimal import Decimal
 
 from django.core.exceptions import FieldDoesNotExist, ValidationError
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Max
+from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
 from .calc import calculate_import_tax, calculate_sale_tax, money
+
+
+NOT_NEGATIVE = [MinValueValidator(0)]
+POSITIVE = [MinValueValidator(Decimal("0.01"))]
 
 
 def money_field(verbose_name, **kw):
     return models.DecimalField(verbose_name, max_digits=14, decimal_places=2, **kw)
 
 
+def computed_field(verbose_name, **kw):
+    """THB amounts computed from the inputs: CIF adds three inputs and tax is added on top,
+    so these need more digits than an input (14) or a huge entry could not be read back."""
+    return models.DecimalField(verbose_name, max_digits=18, decimal_places=2, editable=False, **kw)
+
+
 def rate_field(verbose_name, **kw):
     return models.DecimalField(
-        verbose_name, max_digits=5, decimal_places=2, help_text=_("Percent, e.g. 7 = 7%"), **kw
+        verbose_name, max_digits=5, decimal_places=2, help_text=_("Percent, e.g. 7 = 7%"),
+        validators=[MinValueValidator(0), MaxValueValidator(100)], **kw
     )
+
+
+MAX_UPLOAD_MB = 10
+
+
+def max_upload_size(f):
+    if f.size > MAX_UPLOAD_MB * 1024 * 1024:
+        raise ValidationError(_("File is too large (max %(mb)d MB).") % {"mb": MAX_UPLOAD_MB})
+
+
+def document_field(verbose_name, upload_to):
+    """Invoice / customs document: PDF or image, at most MAX_UPLOAD_MB."""
+    return models.FileField(verbose_name, upload_to=upload_to, blank=True, validators=[
+        FileExtensionValidator(["pdf", "jpg", "jpeg", "png"]), max_upload_size,
+    ])
+
+
+def entries_in_period(entries, rates, start):
+    """Entries dated within a rate row's period: from its effective date until the next row's."""
+    entries = entries.filter(date__gte=start)
+    nxt = rates.filter(effective_from__gt=start).order_by("effective_from").first()
+    return entries.filter(date__lt=nxt.effective_from) if nxt else entries
 
 
 class Currency(models.TextChoices):
@@ -59,6 +95,13 @@ class DutyRate(models.Model):
             raise ValidationError(_("No import duty rate is set for this product on %(date)s.") % {"date": date})
         return duty.rate
 
+    def entry_count(self):
+        """Saved imports dated in this rate's period (shown before the row is changed)."""
+        same_product = {"product_id": self.product_id}
+        return entries_in_period(
+            ImportEntry.objects.filter(**same_product), DutyRate.objects.filter(**same_product), self.effective_from
+        ).count()
+
 
 class VatRate(models.Model):
     rate = rate_field(_("VAT %"))
@@ -79,24 +122,33 @@ class VatRate(models.Model):
             raise ValidationError(_("No VAT rate is set for %(date)s.") % {"date": date})
         return vat.rate
 
+    def entry_count(self):
+        """Saved imports and sales dated in this rate's period."""
+        return sum(
+            entries_in_period(m.objects.all(), VatRate.objects.all(), self.effective_from).count()
+            for m in (ImportEntry, SaleEntry)
+        )
+
 
 class Entry(models.Model):
     """Fields shared by imports and sales.
 
-    On every save the rates in force on the entry's date are looked up and stored with the
-    entry, together with the computed amounts. A saved entry therefore never changes when
-    settings change; if the entry itself is corrected, it gets the right rates for its date."""
+    When an entry is created, the rates in force on its date are looked up and stored with it,
+    together with the computed amounts. Later saves keep those stored rates unless the date or
+    product changes, so no change in Settings (a new row, even backdated, or an edited row) ever
+    alters a saved entry, not even when the entry is edited for another reason. Correcting the
+    date or product looks the rates up again for the new date / product."""
     date = models.DateField(_("date"))
     invoice_no = models.CharField(_("invoice no."), max_length=50)
     product = models.ForeignKey(Product, on_delete=models.PROTECT, verbose_name=_("product"))
-    quantity = models.PositiveIntegerField(_("quantity"), default=1)
+    quantity = models.PositiveIntegerField(_("quantity"), default=1, validators=[MinValueValidator(1)])
     currency = models.CharField(_("currency"), max_length=3, choices=Currency.choices, default=Currency.THB)
     exchange_rate = models.DecimalField(
         _("exchange rate (THB per 1 KRW)"), max_digits=12, decimal_places=6, default=1,
         help_text=_("1 KRW = ? THB, e.g. 0.025. THB entries use 1."),
     )
     vat_rate = rate_field(_("VAT %"), editable=False)
-    invoice_file = models.FileField(_("invoice file"), upload_to="invoices/%Y/%m/", blank=True)
+    invoice_file = document_field(_("invoice file"), "invoices/%Y/%m/")
     note = models.TextField(_("note"), blank=True)
     created_at = models.DateTimeField(_("recorded at"), auto_now_add=True)
 
@@ -113,45 +165,65 @@ class Entry(models.Model):
             raise ValidationError({"exchange_rate": _(
                 "1 KRW is worth less than 1 THB (about 0.025). Did you enter THB→KRW (e.g. 40) instead?"
             )})
-        if self.date:
+        if self.date and self.rates_need_lookup():
             try:
                 self.lookup_rates()
             except ValidationError as e:
                 raise ValidationError({"date": e.messages})
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        entry = super().from_db(db, field_names, values)
+        entry._rate_key = entry.rate_key()
+        return entry
+
+    def rate_key(self):
+        """What the stored rates depend on."""
+        return (self.date, self.product_id)
+
+    def rates_need_lookup(self):
+        return self._state.adding or self.rate_key() != getattr(self, "_rate_key", None)
+
     def lookup_rates(self):
         self.vat_rate = VatRate.on(self.date)
 
     def prepare(self):
-        """Rates for the entry's date + computed amounts. Used by save() and by preview."""
-        self.lookup_rates()
+        """Rates (new entry, or date / product changed) + computed amounts. Used by save() and preview."""
+        if self.rates_need_lookup():
+            self.lookup_rates()
         self.compute()
 
     def save(self, *args, **kwargs):
         self.prepare()
         super().save(*args, **kwargs)
+        self._rate_key = self.rate_key()
 
 
 class ImportEntry(Entry):
-    supplier = models.CharField(_("supplier"), max_length=200, blank=True)
-    fob = money_field(_("FOB (goods price)"))
-    freight = money_field(_("freight"), default=0)
-    insurance = money_field(_("insurance"), default=0)
-    customs_doc = models.FileField(_("customs document"), upload_to="customs/%Y/%m/", blank=True)
+    supplier = models.CharField(_("supplier"), max_length=200)
+    fob = money_field(_("FOB (goods price)"), validators=POSITIVE)
+    freight = money_field(_("freight"), default=0, validators=NOT_NEGATIVE)
+    insurance = money_field(_("insurance"), default=0, validators=NOT_NEGATIVE)
+    customs_doc = document_field(_("customs document"), "customs/%Y/%m/")
 
     duty_rate = rate_field(_("import duty %"), editable=False)
     # Computed in THB, stored so reports and history never depend on today's settings.
-    fob_thb = money_field(_("FOB (THB)"), editable=False)
-    freight_thb = money_field(_("freight (THB)"), editable=False)
-    insurance_thb = money_field(_("insurance (THB)"), editable=False)
-    cif = money_field(_("CIF"), editable=False)
-    duty = money_field(_("import duty"), editable=False)
-    vat = money_field(_("import VAT"), editable=False)
-    total_tax = money_field(_("total import tax"), editable=False)
-    landed_cost = money_field(_("landed cost"), editable=False, help_text=_("CIF + duty: real cost (import VAT is reclaimable)"))
-    total_paid = money_field(_("total paid at import"), editable=False, help_text=_("CIF + duty + import VAT: cash paid out"))
+    fob_thb = computed_field(_("FOB (THB)"))
+    freight_thb = computed_field(_("freight (THB)"))
+    insurance_thb = computed_field(_("insurance (THB)"))
+    cif = computed_field(_("CIF"))
+    duty = computed_field(_("import duty"))
+    vat = computed_field(_("import VAT"))
+    total_tax = computed_field(_("total import tax"))
+    landed_cost = computed_field(_("landed cost"), help_text=_("CIF + duty: real cost (import VAT is reclaimable)"))
+    total_paid = computed_field(_("total paid at import"), help_text=_("CIF + duty + import VAT: cash paid out"))
 
     class Meta(Entry.Meta):
+        # Invoice numbers come from each supplier, so two suppliers may use the same number.
+        constraints = [models.UniqueConstraint(
+            Lower("supplier"), Lower("invoice_no"), name="one_invoice_no_per_supplier",
+            violation_error_message=_("This supplier already has an import with this invoice no."),
+        )]
         verbose_name = _("import entry")
         verbose_name_plural = _("import entries")
 
@@ -183,13 +255,16 @@ class SaleEntry(Entry):
 
     sale_type = models.CharField(_("sale type"), max_length=10, choices=SaleType.choices, default=SaleType.DOMESTIC)
     customer = models.CharField(_("customer"), max_length=200, blank=True)
-    amount = money_field(_("amount"), help_text=_("Sale amount before VAT, in the chosen currency"))
+    amount = money_field(_("amount"), validators=POSITIVE, help_text=_("Sale amount before VAT, in the chosen currency"))
     # Export declaration: the evidence for charging VAT 0%. Optional because it often arrives after the sale.
-    customs_doc = models.FileField(_("customs document"), upload_to="customs/%Y/%m/", blank=True)
+    customs_doc = document_field(_("customs document"), "customs/%Y/%m/")
+    # We issue sales invoices, so the number is ours: a running sequence shown as K-INV-00001.
+    # Null only for rows saved before numbering existed; they keep the number typed back then.
+    invoice_seq = models.PositiveIntegerField(_("invoice sequence"), unique=True, null=True, editable=False)
 
-    amount_thb = money_field(_("amount (THB)"), editable=False)
-    vat = money_field(_("VAT"), editable=False)
-    total = money_field(_("total"), editable=False)
+    amount_thb = computed_field(_("amount (THB)"))
+    vat = computed_field(_("VAT"))
+    total = computed_field(_("total"))
 
     class Meta(Entry.Meta):
         verbose_name = _("sale entry")
@@ -197,6 +272,15 @@ class SaleEntry(Entry):
 
     def __str__(self):
         return f"{self.invoice_no} ({self.date})"
+
+    def save(self, *args, **kwargs):
+        if self.pk is None:
+            if self.invoice_seq is None:
+                # ponytail: max + 1 relies on SQLite's single writer; the unique column rejects a
+                # duplicate if two saves ever race. Use a sequence table with a lock on a busier DB.
+                self.invoice_seq = (SaleEntry.objects.aggregate(m=Max("invoice_seq"))["m"] or 0) + 1
+            self.invoice_no = sale_invoice_no(self.invoice_seq)
+        super().save(*args, **kwargs)
 
     @property
     def is_export(self):
@@ -218,6 +302,11 @@ class SaleEntry(Entry):
             self.amount, self.vat_rate, self.sale_type == self.SaleType.EXPORT, self.exchange_rate
         )
         self.amount_thb, self.vat, self.total = r.amount, r.vat, r.total
+
+
+def sale_invoice_no(seq):
+    """K-INV-00001 ... K-INV-99999, then K-INV-100000: 5 digits is a minimum width, not a limit."""
+    return f"K-INV-{seq:05d}"
 
 
 ENTRY_MODELS = {"import": ImportEntry, "sale": SaleEntry}
