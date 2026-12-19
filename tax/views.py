@@ -72,7 +72,9 @@ def entry_list(request, kind):
         entries = entries.filter(invoice_no__icontains=q)
     mode = "day" if start or end else "month" if month else ""
     money = ["cif", "duty", "vat", "total_tax", "landed_cost"] if kind == "import" else ["amount_thb", "vat", "total"]
-    totals = entries.aggregate(n=Count("pk"), **{f: Sum(f) for f in money})  # the rows shown, after the filters
+    # The rows shown, after the filters; voided ones are listed but not added up.
+    totals = entries.filter(voided_at=None).aggregate(n=Count("pk"), **{f: Sum(f) for f in money})
+    totals["voided"] = entries.exclude(voided_at=None).count()
     return render(request, f"tax/{kind}_list.html", {"entries": entries, "month": month, "start": start,
                                                       "end": end, "q": q, "mode": mode, "totals": totals,
                                                       "filtered": bool(mode or q)})
@@ -84,6 +86,9 @@ def entry_create(request, kind):
 
 def entry_edit(request, kind, pk):
     entry = get_object_or_404(KINDS[kind][0], pk=pk)
+    if entry.is_voided:
+        messages.info(request, _("This entry is voided, so it cannot be edited. Restore it first."))
+        return redirect(f"{kind}_detail", pk=pk)
     if "preview" in request.POST:  # a preview saves nothing, so it needs no lock
         return _entry_form(request, kind, entry)
     other = EditLock.take(kind, pk, editor_id(request))
@@ -97,6 +102,36 @@ def entry_edit(request, kind, pk):
 def editor_id(request):
     """This browser, for edit locks: a random id kept in its session (the entry pages have no login)."""
     return request.session.setdefault("editor", uuid.uuid4().hex)
+
+
+@require_POST
+def entry_void(request, kind, pk, restore=False):
+    """Void an entry (it stays, but no report or total counts it) or restore it. A reason is
+    required and logged in the change history. Not while someone else is editing the entry."""
+    model = KINDS[kind][0]
+    entry = get_object_or_404(model, pk=pk)
+    reason = request.POST.get("reason", "").strip()
+    if entry.is_voided != restore:
+        return redirect(f"{kind}_detail", pk=pk)  # already done (e.g. the button pressed twice)
+    if not reason:
+        messages.error(request, _("Please give a reason."))
+        return redirect(f"{kind}_detail", pk=pk)
+    me = editor_id(request)
+    if EditLock.take(kind, pk, me):
+        messages.error(request, _("Someone else is editing this entry now. Try again when they are done."))
+        return redirect(f"{kind}_detail", pk=pk)
+    try:
+        with transaction.atomic():
+            model.objects.filter(pk=pk).update(voided_at=None if restore else timezone.now(),
+                                               void_reason="" if restore else reason)
+            EntryChange.objects.create(entry_type=kind, entry_id=pk, reason=reason, changes=[
+                ["status", "voided", "active"] if restore else ["status", "active", "voided"]])
+        messages.success(request, _("Restored.") if restore else _("Voided. It no longer counts in any total or report."))
+    except IntegrityError:  # restoring an import whose invoice no. a newer import of the supplier now uses
+        messages.error(request, _("Cannot restore: this supplier already has another import with this invoice no. Void or change that one first."))
+    finally:
+        EditLock.release(kind, pk, me)
+    return redirect(f"{kind}_detail", pk=pk)
 
 
 @require_POST
@@ -172,7 +207,7 @@ def customs_rates(kind):
 def entry_detail(request, kind, pk):
     entry = get_object_or_404(KINDS[kind][0], pk=pk)
     history = EntryChange.objects.filter(entry_type=kind, entry_id=pk)
-    return render(request, f"tax/{kind}_detail.html", {"e": entry, "history": history})
+    return render(request, f"tax/{kind}_detail.html", {"e": entry, "history": history, "kind": kind})
 
 
 def summary(request):

@@ -75,21 +75,21 @@ class PartyAdmin(admin.ModelAdmin):
 
 class EntryAdmin(ReadOnlyAdmin):
     date_hierarchy = "date"
-    list_filter = ["currency"]
+    list_filter = ["currency", ("voided_at", admin.EmptyFieldListFilter)]
     search_fields = ["invoice_no", "product__name", "product__sku"]
 
 
 @admin.register(ImportEntry)
 class ImportEntryAdmin(EntryAdmin):
     search_fields = EntryAdmin.search_fields + ["supplier__name"]
-    list_display = ["date", "invoice_no", "supplier", "product", "currency", "cif", "duty", "vat", "total_tax", "landed_cost", "total_paid"]
+    list_display = ["date", "invoice_no", "supplier", "product", "currency", "cif", "duty", "vat", "total_tax", "landed_cost", "total_paid", "voided_at"]
 
 
 @admin.register(SaleEntry)
 class SaleEntryAdmin(EntryAdmin):
     search_fields = EntryAdmin.search_fields + ["customer__name"]
-    list_display = ["date", "invoice_no", "sale_type", "customer", "product", "currency", "amount_thb", "vat", "total"]
-    list_filter = ["sale_type", "currency"]
+    list_display = ["date", "invoice_no", "sale_type", "customer", "product", "currency", "amount_thb", "vat", "total", "voided_at"]
+    list_filter = ["sale_type", "currency", ("voided_at", admin.EmptyFieldListFilter)]
 
 
 @admin.register(EntryChange)

@@ -2,6 +2,7 @@
 {% block title %}{% blocktranslate with no=e.invoice_no %}Import {{ no }}{% endblocktranslate %}{% endblock %}
 {% block content %}
 <h1 class="h3">{% blocktranslate with no=e.invoice_no %}Import {{ no }}{% endblocktranslate %}</h1>
+{% include "tax/_void_banner.html" %}
 <div class="facts">
   {% translate "supplier" as l %}{% include "tax/_fact.html" with label=l value=e.supplier strong=True %}
   {% translate "date" as l %}{% include "tax/_fact.html" with label=l value=e.date %}
@@ -17,6 +18,6 @@
 </ul>
 {% if e.note %}<p>{% translate "Note:" %} {{ e.note|linebreaksbr }}</p>{% endif %}
 {% include "tax/_history.html" %}
-<a href="{% url 'import_edit' e.pk %}" class="btn btn-primary btn-sm">{% translate "Edit" %}</a>
+{% include "tax/_entry_actions.html" %}
 <a href="{% url 'import_list' %}" class="btn btn-outline-secondary btn-sm">{% translate "Back to imports" %}</a>
 {% endblock %}

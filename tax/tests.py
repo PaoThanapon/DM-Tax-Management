@@ -985,6 +985,80 @@ class ListTableTests(TestCase):
         self.assertContains(r, "1,070.00")
 
 
+class VoidTests(TestCase):
+    """Void instead of delete: kept and shown, never counted; restore puts it back; both need a reason."""
+
+    def setUp(self):
+        self.album = make_album()
+        self.client.cookies["django_language"] = "en"
+        self.imp = ImportEntry.objects.create(date=datetime.date(2026, 12, 1), invoice_no="INV-1", supplier=sup("Seoul Music"),
+                                              product=self.album, fob=100_000, freight=10_000, insurance=1_000)
+        self.sale = SaleEntry.objects.create(date=datetime.date(2026, 12, 1), product=self.album, amount=1000,
+                                             sale_type="EXPORT", customer=cust("Shop"))
+        self.base = f"/imports/{self.imp.pk}/"
+
+    def void(self, url, reason="typed twice"):
+        return self.client.post(url, {"reason": reason}, follow=True)
+
+    def test_void_needs_a_reason_and_post(self):
+        self.assertContains(self.void(self.base + "void/", " "), "Please give a reason.")
+        self.assertEqual(self.client.get(self.base + "void/").status_code, 405)
+        self.imp.refresh_from_db()
+        self.assertFalse(self.imp.is_voided)
+
+    def test_voided_entry_is_kept_shown_and_not_counted(self):
+        r = self.void(self.base + "void/")
+        self.assertContains(r, "Voided on")
+        self.assertContains(r, "typed twice")
+        self.assertNotContains(r, f'href="{self.base}edit/"')  # no Edit button
+        self.assertContains(r, ">Restore<")
+        self.assertEqual(EntryChange.objects.get().changes, [["status", "active", "voided"]])
+        self.assertIn(("status", "active", "voided"), EntryChange.objects.get().rows)
+        lst = self.client.get("/imports/")
+        self.assertContains(lst, 'class="voided"')
+        self.assertContains(lst, "(1 voided entry not counted)")
+        self.assertEqual(lst.context["totals"]["n"], 0)
+        summary = self.client.get("/summary/?month=2026-12").context
+        self.assertEqual(summary["imp"]["count"], 0)
+        self.assertRedirects(self.client.get(self.base + "edit/"), self.base)
+
+    def test_voided_export_needs_no_customs_doc_and_keeps_its_number(self):
+        self.void(f"/sales/{self.sale.pk}/void/")
+        self.sale.refresh_from_db()
+        self.assertFalse(self.sale.missing_customs_doc)
+        self.assertEqual(self.client.get("/summary/?month=2026-12").context["exports_missing_doc"], 0)
+        new = SaleEntry.objects.create(date=datetime.date(2026, 12, 2), product=self.album, amount=5)
+        self.assertEqual(new.invoice_no, "K-INV-00002")  # 00001 stays with the voided sale
+
+    def test_restore(self):
+        self.void(self.base + "void/")
+        r = self.void(self.base + "restore/", "voided by mistake")
+        self.assertContains(r, "Restored.")
+        self.imp.refresh_from_db()
+        self.assertFalse(self.imp.is_voided)
+        self.assertEqual(self.client.get("/summary/?month=2026-12").context["imp"]["count"], 1)
+
+    def test_voided_invoice_no_can_be_used_again_but_not_restored_over(self):
+        self.void(self.base + "void/")
+        form = {"date": "2026-12-01", "invoice_no": "inv-1", "supplier": sup("Seoul Music").pk, "product": self.album.pk,
+                "quantity": 1, "currency": "THB", "exchange_rate": "1", "fob": "100", "freight": "0", "insurance": "0", "save": ""}
+        self.client.post("/imports/new/", form)
+        self.assertEqual(ImportEntry.objects.filter(voided_at=None).count(), 1)  # the corrected entry
+        r = self.void(self.base + "restore/", "oops")
+        self.assertContains(r, "Cannot restore: this supplier already has another import with this invoice no.")
+        self.imp.refresh_from_db()
+        self.assertTrue(self.imp.is_voided)
+        r = self.client.post("/imports/new/", {**form, "invoice_no": "INV-1"})  # still refused among active ones
+        self.assertContains(r, "This supplier already has an import with this invoice no.")
+
+    def test_not_while_someone_else_edits(self):
+        other = self.client_class()
+        other.get(self.base + "edit/")
+        self.assertContains(self.void(self.base + "void/"), "Someone else is editing this entry now.")
+        self.imp.refresh_from_db()
+        self.assertFalse(self.imp.is_voided)
+
+
 class BugSweepTests(TestCase):
     """Fixes from the full bug check (2026-12-20)."""
 

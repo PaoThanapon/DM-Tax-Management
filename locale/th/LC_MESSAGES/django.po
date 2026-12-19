@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 03:39+0700\n"
+"POT-Creation-Date: 2026-12-20 03:51+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -182,6 +182,12 @@ msgstr "หมายเหตุ (Note)"
 msgid "recorded at"
 msgstr "บันทึกเมื่อ (Recorded at)"
 
+msgid "voided at"
+msgstr "ยกเลิกเมื่อ"
+
+msgid "void reason"
+msgstr "เหตุผลที่ยกเลิก"
+
 msgid "Exchange rate must be 1 for THB."
 msgstr "รายการ THB ต้องใช้ Exchange rate = 1"
 
@@ -305,12 +311,48 @@ msgstr "ประวัติการแก้ไข (Change log)"
 msgid "entry changes"
 msgstr "ประวัติการแก้ไข (Change log)"
 
+msgid "active"
+msgstr "ใช้งาน"
+
+msgid "voided"
+msgstr "ยกเลิกแล้ว"
+
+msgid "status"
+msgstr "สถานะ"
+
 msgid "Invoice"
 msgstr "Invoice"
 
 msgctxt "short"
 msgid "Customs doc"
 msgstr "ใบขน"
+
+msgid "Restore"
+msgstr "คืนสถานะ"
+
+msgid "Edit"
+msgstr "แก้ไข"
+
+msgid "Void entry"
+msgstr "ยกเลิกรายการ"
+
+msgid "Restore this entry?"
+msgstr "คืนสถานะรายการนี้?"
+
+msgid "Void this entry?"
+msgstr "ยกเลิกรายการนี้?"
+
+msgid "It will count in totals, summaries and the CSV again."
+msgstr "รายการจะกลับมานับในยอดรวม Summary และ CSV อีกครั้ง"
+
+msgid "The entry is kept for the record but no longer counted in any total, summary or CSV. You can restore it later."
+msgstr "รายการยังเก็บไว้เป็นหลักฐาน แต่จะไม่นับในยอดรวม Summary และ CSV · คืนสถานะทีหลังได้"
+
+msgid "Reason"
+msgstr "เหตุผล"
+
+msgid "Cancel"
+msgstr "ยกเลิก"
 
 msgid "Add supplier"
 msgstr "เพิ่ม Supplier"
@@ -323,9 +365,6 @@ msgstr "Preview"
 
 msgid "Save"
 msgstr "บันทึก"
-
-msgid "Cancel"
-msgstr "ยกเลิก"
 
 msgid "Required"
 msgstr "ต้องกรอก"
@@ -455,6 +494,13 @@ msgstr "(Export ได้ VAT 0%)"
 msgid "Total"
 msgstr "Total"
 
+#, python-format
+msgid "Voided on %(when)s"
+msgstr "ยกเลิกแล้ว เมื่อ %(when)s"
+
+msgid "It is kept for the record but not counted in any total, summary or CSV."
+msgstr "เก็บไว้เป็นหลักฐาน แต่ไม่นับในยอดรวม Summary และ CSV"
+
 msgid "Monthly summary"
 msgstr "Summary"
 
@@ -492,9 +538,6 @@ msgstr "ใบขนสินค้าขาเข้า:"
 
 msgid "Note:"
 msgstr "Note:"
-
-msgid "Edit"
-msgstr "แก้ไข"
 
 msgid "Back to imports"
 msgstr "กลับไป Imports"
@@ -547,6 +590,9 @@ msgctxt "list header"
 msgid "Docs"
 msgstr "เอกสาร"
 
+msgid "Voided"
+msgstr "ยกเลิกแล้ว"
+
 msgid "No matching entries."
 msgstr "ไม่พบรายการ"
 
@@ -557,6 +603,11 @@ msgstr "ยังไม่มีรายการ Import"
 msgid "Total of %(n)s entry"
 msgid_plural "Total of %(n)s entries"
 msgstr[0] "รวม %(n)s รายการ"
+
+#, python-format
+msgid "(%(n)s voided entry not counted)"
+msgid_plural "(%(n)s voided entries not counted)"
+msgstr[0] "(ไม่นับที่ยกเลิก %(n)s รายการ)"
 
 #, python-format
 msgid "Sale %(no)s"
@@ -743,8 +794,26 @@ msgstr "Total %(year)s"
 msgid "All amounts in THB. Net VAT: negative (green) = VAT credit to reclaim or carry forward; positive (red) = VAT to pay."
 msgstr "ทุกยอดเป็น THB · Net VAT ติดลบ (เขียว) = ขอคืน / ยกไปหักได้ · บวก (แดง) = ต้องจ่าย"
 
+msgid "This entry is voided, so it cannot be edited. Restore it first."
+msgstr "รายการนี้ถูกยกเลิกแล้ว จึงแก้ไขไม่ได้ ต้องคืนสถานะก่อน"
+
 msgid "Not saved: someone else is editing this entry now. Your changes are still in the form; save again when they are done."
 msgstr "ยังไม่ได้บันทึก: ตอนนี้มีคนอื่นกำลังแก้ไขรายการนี้อยู่ ข้อมูลที่คุณกรอกยังอยู่ในฟอร์ม กดบันทึกอีกครั้งเมื่อเขาแก้เสร็จ"
+
+msgid "Please give a reason."
+msgstr "กรุณากรอกเหตุผล"
+
+msgid "Someone else is editing this entry now. Try again when they are done."
+msgstr "ตอนนี้มีคนอื่นกำลังแก้ไขรายการนี้อยู่ ลองอีกครั้งเมื่อเขาแก้เสร็จ"
+
+msgid "Restored."
+msgstr "คืนสถานะแล้ว"
+
+msgid "Voided. It no longer counts in any total or report."
+msgstr "ยกเลิกแล้ว รายการนี้จะไม่นับในยอดรวมและรายงานใดๆ"
+
+msgid "Cannot restore: this supplier already has another import with this invoice no. Void or change that one first."
+msgstr "คืนสถานะไม่ได้: Supplier นี้มีรายการนำเข้าอื่นที่ใช้เลข invoice นี้อยู่แล้ว ให้ยกเลิกหรือแก้รายการนั้นก่อน"
 
 msgid "Nothing changed."
 msgstr "ไม่มีอะไรเปลี่ยน"

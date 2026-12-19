@@ -214,10 +214,17 @@ class Entry(models.Model):
     invoice_file = document_field(_("invoice file"), "invoices/%Y/%m/")
     note = models.TextField(_("note"), blank=True)
     created_at = models.DateTimeField(_("recorded at"), auto_now_add=True)
+    # Void instead of delete: the entry stays (and a sale keeps its invoice no.) but no report counts it.
+    voided_at = models.DateTimeField(_("voided at"), null=True, blank=True, editable=False)
+    void_reason = models.TextField(_("void reason"), blank=True, editable=False)
 
     class Meta:
         abstract = True
         ordering = ["-date", "-id"]
+
+    @property
+    def is_voided(self):
+        return self.voided_at is not None
 
     def clean(self):
         if self.currency == Currency.THB and self.exchange_rate != 1:
@@ -286,10 +293,16 @@ class ImportEntry(Entry):
         # Invoice numbers come from each supplier, so two suppliers may use the same number.
         constraints = [models.UniqueConstraint(
             "supplier", Lower("invoice_no"), name="one_invoice_no_per_supplier",
+            condition=models.Q(voided_at__isnull=True),  # a voided import frees its invoice no. for the corrected one
             violation_error_message=_("This supplier already has an import with this invoice no."),
         )]
         verbose_name = _("import entry")
         verbose_name_plural = _("import entries")
+
+    def validate_constraints(self, exclude=None):
+        # voided_at is not on the form, and Django skips a constraint whose condition uses an excluded
+        # field; it must still be checked, or a duplicate invoice no. would reach the database.
+        super().validate_constraints(exclude=set(exclude or ()) - {"voided_at"})
 
     def __str__(self):
         return f"{self.invoice_no} ({self.date})"
@@ -354,7 +367,7 @@ class SaleEntry(Entry):
 
     @property
     def missing_customs_doc(self):
-        return self.is_export and not self.customs_doc
+        return self.is_export and not self.customs_doc and not self.is_voided
 
     @property
     def effective_vat_rate(self):
@@ -419,6 +432,10 @@ class EntryChange(models.Model):
         meta = ENTRY_MODELS[self.entry_type]._meta
         out = []
         for name, old, new in self.changes:
+            if name == "status":  # written by void / restore
+                status = {"active": _("active"), "voided": _("voided")}
+                out.append((_("status"), status.get(old, old), status.get(new, new)))
+                continue
             try:
                 field = meta.get_field(name)
             except FieldDoesNotExist:
@@ -433,7 +450,7 @@ class EntryChange(models.Model):
     @staticmethod
     def diff(old, new):
         """Fields whose value differs between two versions of the same entry."""
-        skip = {"id", "created_at"}
+        skip = {"id", "created_at", "voided_at", "void_reason"}  # void / restore log their own row
         rows = []
         for f in new._meta.concrete_fields:
             if f.name in skip:

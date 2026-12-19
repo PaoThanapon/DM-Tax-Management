@@ -1,0 +1,5 @@
+{% load i18n %}{% if e.is_voided %}<div class="alert alert-danger" style="max-width:640px">
+  <div class="fw-semibold">⛔ {% blocktranslate with when=e.voided_at %}Voided on {{ when }}{% endblocktranslate %}</div>
+  <div>{% translate "Reason:" %} {{ e.void_reason }}</div>
+  <div class="small">{% translate "It is kept for the record but not counted in any total, summary or CSV." %}</div>
+</div>{% endif %}

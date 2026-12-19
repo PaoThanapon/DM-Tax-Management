@@ -27,8 +27,8 @@ def _sums(qs, *fields):
 
 
 def monthly_summary(year, month):
-    imports = ImportEntry.objects.filter(date__year=year, date__month=month).select_related("product", "supplier")
-    sales = SaleEntry.objects.filter(date__year=year, date__month=month).select_related("product", "customer")
+    imports = ImportEntry.objects.filter(date__year=year, date__month=month, voided_at=None).select_related("product", "supplier")
+    sales = SaleEntry.objects.filter(date__year=year, date__month=month, voided_at=None).select_related("product", "customer")
     domestic = sales.filter(sale_type=SaleEntry.SaleType.DOMESTIC)
     export = sales.filter(sale_type=SaleEntry.SaleType.EXPORT)
 

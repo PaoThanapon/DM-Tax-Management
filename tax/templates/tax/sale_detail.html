@@ -3,6 +3,7 @@
 {% block content %}
 <h1 class="h3 d-flex align-items-center gap-2">{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}
   {% if e.is_export %}<span class="badge text-bg-info fs-6">{% translate "Export" %}</span>{% else %}<span class="badge text-bg-secondary fs-6">{% translate "Domestic" %}</span>{% endif %}</h1>
+{% include "tax/_void_banner.html" %}
 <div class="facts">
   {% translate "customer" as l %}{% include "tax/_fact.html" with label=l value=e.customer|default:"–" strong=True %}
   {% translate "date" as l %}{% include "tax/_fact.html" with label=l value=e.date %}
@@ -21,6 +22,6 @@
 {% endif %}
 {% if e.note %}<p>{% translate "Note:" %} {{ e.note|linebreaksbr }}</p>{% endif %}
 {% include "tax/_history.html" %}
-<a href="{% url 'sale_edit' e.pk %}" class="btn btn-primary btn-sm">{% translate "Edit" %}</a>
+{% include "tax/_entry_actions.html" %}
 <a href="{% url 'sale_list' %}" class="btn btn-outline-secondary btn-sm">{% translate "Back to sales" %}</a>
 {% endblock %}

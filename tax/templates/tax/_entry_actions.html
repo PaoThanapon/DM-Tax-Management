@@ -1,0 +1,20 @@
+{% load i18n %}{# Edit / Void, or Restore when voided. Void and Restore ask for a reason in a popup. #}
+{% if e.is_voided %}
+  <button type="button" class="btn btn-outline-primary btn-sm" data-open-dialog="void-dialog">{% translate "Restore" %}</button>
+{% else %}
+  <a href="{% url kind|add:'_edit' e.pk %}" class="btn btn-primary btn-sm">{% translate "Edit" %}</a>
+  <button type="button" class="btn btn-outline-danger btn-sm" data-open-dialog="void-dialog">{% translate "Void entry" %}</button>
+{% endif %}
+<dialog id="void-dialog" class="rounded border-0 shadow p-0" style="width:min(460px,92vw)">
+  <form method="post" action="{% if e.is_voided %}{% url kind|add:'_restore' e.pk %}{% else %}{% url kind|add:'_void' e.pk %}{% endif %}" class="p-3">
+    {% csrf_token %}
+    <h2 class="h5 mb-2">{% if e.is_voided %}{% translate "Restore this entry?" %}{% else %}{% translate "Void this entry?" %}{% endif %}</h2>
+    <p class="small text-muted mb-2">{% if e.is_voided %}{% translate "It will count in totals, summaries and the CSV again." %}{% else %}{% translate "The entry is kept for the record but no longer counted in any total, summary or CSV. You can restore it later." %}{% endif %}</p>
+    <label class="form-label" for="void-reason">{% translate "Reason" %} <span class="text-danger">*</span></label>
+    <textarea id="void-reason" name="reason" class="form-control" rows="2" required maxlength="500"></textarea>
+    <div class="d-flex justify-content-end gap-2 mt-3">
+      <button type="button" class="btn btn-outline-secondary" data-close-dialog>{% translate "Cancel" %}</button>
+      <button class="btn {% if e.is_voided %}btn-primary{% else %}btn-danger{% endif %}">{% if e.is_voided %}{% translate "Restore" %}{% else %}{% translate "Void entry" %}{% endif %}</button>
+    </div>
+  </form>
+</dialog>

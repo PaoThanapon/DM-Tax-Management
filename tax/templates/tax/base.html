@@ -24,6 +24,8 @@
     .list-table thead th{font-size:.85rem;color:var(--bs-secondary-color);font-weight:600;white-space:nowrap}
     .list-table thead th,.list-table tfoot td{--bs-table-bg:#f5f7f9}
     .list-table tfoot td{border-top:2px solid var(--bs-border-color);border-bottom:0}
+    .list-table tr.voided td{color:var(--bs-secondary-color)}
+    .list-table tr.voided td.num{text-decoration:line-through}
     .list-table .clip{max-width:13rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   </style>
   {% block head %}{% endblock %}
@@ -186,6 +188,13 @@
       document.querySelector("[data-lock-lost]").hidden = res.status !== 409;
     } catch { /* offline for a moment: the next minute tries again */ }
   }, 60000);
+
+  // Buttons that open / close a <dialog> (e.g. Void entry, which asks for a reason).
+  document.querySelectorAll("[data-open-dialog]").forEach((b) => b.addEventListener("click", () => {
+    const d = document.getElementById(b.dataset.openDialog);
+    d.showModal(); d.querySelector("textarea, input:not([type=hidden])")?.focus();
+  }));
+  document.querySelectorAll("dialog [data-close-dialog]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
   // Sales: the customs document (export declaration) is only asked for exports.
   const st = document.getElementById("id_sale_type"), doc = document.getElementById("id_customs_doc");

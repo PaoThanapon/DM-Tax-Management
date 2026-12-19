@@ -12,9 +12,9 @@
   <thead><tr><th>{% translate "Date" context "list header" %}</th><th>{% translate "Invoice · Supplier" context "list header" %}</th><th>{% translate "Product" context "list header" %}</th><th class="num">CIF</th><th class="num">{% translate "Duty" context "list header" %}</th><th class="num">VAT</th><th class="num">{% translate "Total tax" context "list header" %}</th><th class="num">{% translate "Landed cost" context "list header" %}</th><th>{% translate "Docs" context "list header" %}</th></tr></thead>
   <tbody>
   {% for e in entries %}
-    <tr>
+    <tr{% if e.is_voided %} class="voided"{% endif %}>
       <td class="text-nowrap">{{ e.date|date:"d/m/Y" }}</td>
-      <td><div class="text-nowrap"><a href="{% url 'import_detail' e.pk %}">{{ e.invoice_no }}</a>{% if e.currency != "THB" %} <span class="badge text-bg-light border fw-normal">{{ e.currency }}</span>{% endif %}</div>
+      <td><div class="text-nowrap"><a href="{% url 'import_detail' e.pk %}">{{ e.invoice_no }}</a>{% if e.currency != "THB" %} <span class="badge text-bg-light border fw-normal">{{ e.currency }}</span>{% endif %}{% if e.is_voided %} <span class="badge text-bg-danger">{% translate "Voided" %}</span>{% endif %}</div>
           <div class="small text-muted clip" title="{{ e.supplier }}">{{ e.supplier }}</div></td>
       <td><div class="clip" title="{{ e.product.name }}">{{ e.product.name }}</div></td>
       <td class="num">{{ e.cif|floatformat:"2g" }}</td><td class="num">{{ e.duty|floatformat:"2g" }}</td>
@@ -27,7 +27,7 @@
   {% endfor %}
   </tbody>
   {% if entries %}<tfoot><tr class="fw-semibold">
-    <td colspan="3">{% blocktranslate count n=totals.n %}Total of {{ n }} entry{% plural %}Total of {{ n }} entries{% endblocktranslate %}</td>
+    <td colspan="3">{% blocktranslate count n=totals.n %}Total of {{ n }} entry{% plural %}Total of {{ n }} entries{% endblocktranslate %}{% if totals.voided %} <span class="fw-normal text-muted small">{% blocktranslate count n=totals.voided %}({{ n }} voided entry not counted){% plural %}({{ n }} voided entries not counted){% endblocktranslate %}</span>{% endif %}</td>
     <td class="num">{{ totals.cif|floatformat:"2g" }}</td><td class="num">{{ totals.duty|floatformat:"2g" }}</td>
     <td class="num">{{ totals.vat|floatformat:"2g" }}</td><td class="num">{{ totals.total_tax|floatformat:"2g" }}</td>
     <td class="num">{{ totals.landed_cost|floatformat:"2g" }}</td><td></td>
