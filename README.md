@@ -18,6 +18,10 @@ python manage.py seed_demo         # optional: demo data + user admin / admin
 python manage.py runserver
 ```
 
+Start over at any time: `python manage.py reset_data` deletes all products, rates, entries,
+change history and attached files (asks first; users are kept, VAT 7% comes back).
+Add `--seed` to reload the demo data in the same step.
+
 Open http://127.0.0.1:8000
 
 | Page | URL |

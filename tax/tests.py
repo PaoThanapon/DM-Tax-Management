@@ -1,4 +1,5 @@
 import datetime
+import os
 from decimal import Decimal as D
 
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -373,3 +374,22 @@ class ProductionSettingsTests(SimpleTestCase):
     def test_development_needs_no_setup(self):
         s = self.load()
         self.assertTrue(s.DEBUG)
+
+
+class ResetDataTests(TestCase):
+    def test_reset_keeps_users_and_default_vat(self):
+        import tempfile
+        from pathlib import Path
+        from django.contrib.auth.models import User
+        from django.core.management import call_command
+
+        User.objects.create_user("keep")
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            (Path(media) / "customs").mkdir()
+            (Path(media) / "customs" / "old.pdf").write_text("x")
+            call_command("reset_data", "--seed", "--noinput", stdout=open(os.devnull, "w"))
+            self.assertEqual(list(Path(media).iterdir()), [])
+            call_command("reset_data", "--noinput", stdout=open(os.devnull, "w"))
+        self.assertFalse(ImportEntry.objects.exists() or SaleEntry.objects.exists() or Product.objects.exists())
+        self.assertEqual(list(VatRate.objects.values_list("rate", flat=True)), [D("7.00")])
+        self.assertTrue(User.objects.filter(username="keep").exists())
