@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 22:27+0700\n"
+"POT-Creation-Date: 2026-12-20 00:49+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -657,6 +657,15 @@ msgstr "รายการเหล่านั้นใช้อัตราเ
 
 msgid "The new rate applies to entries saved from now on."
 msgstr "อัตราใหม่จะใช้กับรายการที่บันทึกหลังจากนี้"
+
+msgid "This rate is already in use"
+msgstr "อัตรานี้มีรายการใช้อยู่แล้ว"
+
+msgid "Cancel"
+msgstr "ยกเลิก"
+
+msgid "Save anyway"
+msgstr "บันทึกต่อ"
 
 #, python-format
 #~ msgid "You are changing or deleting a rate that is already in use (%(n)s saved entries in its period)."
