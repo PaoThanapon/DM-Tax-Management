@@ -342,3 +342,12 @@ class ExportCustomsDocTests(TestCase):
 
     def test_sale_form_has_customs_doc_field(self):
         self.assertContains(self.client.get("/sales/new/"), 'id="id_customs_doc"')
+
+
+@override_settings(LANGUAGE_CODE="en")
+class RequiredMarkerTests(TestCase):
+    def test_only_required_fields_get_a_red_star(self):
+        html = self.client.get("/imports/new/").content.decode()
+        star = ' <span class="text-danger">*</span></label>'
+        self.assertIn(f'for="id_invoice_no">Invoice no.{star}', html)
+        self.assertIn(f'for="id_supplier">Supplier</label>', html)
