@@ -1,6 +1,8 @@
 {% load i18n %}<form method="post" enctype="multipart/form-data" class="card card-body mb-4" data-send-once>
   {% csrf_token %}
   {% if not original %}<input type="hidden" name="form_token" value="{{ form_token }}">{% endif %}
+  {# The rates the last preview showed; Save is refused if Settings changed them since. #}
+  <input type="hidden" name="preview_rates" value="{{ preview.rates_seen|default:'' }}">
   {% if original %}<input type="hidden" name="version" value="{{ version }}"><div class="alert alert-warning" data-lock-idle hidden>{{ idle_msg }}</div><div class="alert alert-danger" data-lock-lost hidden>{{ lock_msg }}</div>{% endif %}
   <div data-errors="__all__">{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}</div>
   <div class="row g-3">
@@ -55,3 +57,12 @@
     </div>
   </dialog>
   {{ party_msgs|json_script:"party-msgs" }}
+{% if rates_changed %}
+  <dialog id="rates-dialog" class="rounded border-0 shadow p-0" style="width:min(460px,92vw)" data-open-on-load>
+    <div class="p-3">
+      <h2 class="h5 mb-2">{% translate "Rates changed: not saved" %}</h2>
+      <p class="mb-3">{% translate "A tax rate in Settings changed after your preview, so the amounts would not match what you saw. Nothing was saved. Please preview again, then save." %}</p>
+      <div class="d-flex justify-content-end"><button type="button" class="btn btn-primary" data-close-dialog>{% translate "OK" %}</button></div>
+    </div>
+  </dialog>
+{% endif %}

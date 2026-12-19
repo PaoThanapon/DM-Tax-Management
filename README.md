@@ -131,8 +131,8 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
   - SQLite runs in `IMMEDIATE` transaction mode, so writers queue instead of failing with "database
     is locked", and two sales saved at once get consecutive invoice numbers.
   - Known limits: the edit lock belongs to a browser, not a tab (no login yet), and opening the edit
-    page (a GET) takes it. Preview and Save look rates up separately, so a rate changed in Settings
-    in between shows up only after saving. A file uploaded by a save that then fails stays in `media/`. A file that an edit replaces or drops
+    page (a GET) takes it. If a rate in Settings changes between Preview and Save, Save is refused
+    with a popup asking to preview again (the old preview is removed), so what is saved is what was shown. A file uploaded by a save that then fails stays in `media/`. A file that an edit replaces or drops
   (a new invoice scan; an export changed to domestic loses its export declaration) also stays in
   `media/` on purpose: the change history names it as the old value, so the evidence is kept.
 - Migrations cannot be reversed past 0018 (head/detail) once the database has entries: an invoice

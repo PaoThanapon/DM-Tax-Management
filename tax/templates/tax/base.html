@@ -161,6 +161,8 @@
       el.innerHTML = page.querySelector(`[data-errors="${el.dataset.errors}"]`)?.innerHTML ?? "";
     });
     pvBox.innerHTML = page.getElementById("preview")?.innerHTML ?? "";
+    // Save sends back the rates this preview showed (none if the preview failed).
+    pv.form.elements.preview_rates.value = pvBox.querySelector("[data-preview-rates]")?.dataset.previewRates ?? "";
     (pvBox.innerHTML ? pvBox : pv.form).scrollIntoView({ behavior: "smooth" });
   });
 
@@ -248,6 +250,7 @@
     const d = document.getElementById(b.dataset.openDialog);
     d.showModal(); d.querySelector("textarea, input:not([type=hidden])")?.focus();
   }));
+  document.querySelector("dialog[data-open-on-load]")?.showModal();  // e.g. rates changed since the preview
   document.querySelectorAll("dialog [data-close-dialog]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
   // Sales: the customs document (export declaration) is only asked for exports.

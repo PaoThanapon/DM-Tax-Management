@@ -1608,6 +1608,42 @@ class MultiProductTests(TestCase):
         self.assertContains(r, "30")  # hoodie's rate shows
         self.assertLessEqual(len(few), 7)  # was one more query per product (12 here)
 
+    def _preview_then_save(self, change, **head):
+        data = {**self.head, **head, **self.lines((self.album.pk, "10", "60,000"), (self.hoodie.pk, "5", "40,000"))}
+        r = self.client.post("/imports/new/", {**data, "preview": ""})
+        seen = r.context["preview"].rates_seen
+        from django.utils.html import escape
+        self.assertContains(r, f'data-preview-rates="{escape(seen)}"')
+        change()
+        return self.client.post("/imports/new/", {**data, "preview_rates": seen, "save": ""})
+
+    def test_save_refused_when_a_rate_changed_after_the_preview(self):
+        for i, change in enumerate([
+            lambda: VatRate.objects.create(rate=10, effective_from=datetime.date(2026, 11, 1)),
+            lambda: DutyRate.objects.create(product=self.hoodie, rate=40, effective_from=datetime.date(2026, 11, 1)),
+        ]):
+            r = self._preview_then_save(change, invoice_no=f"INV-R{i}")
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue(r.context["rates_changed"])
+            self.assertContains(r, "Rates changed: not saved")
+            self.assertIsNone(r.context["preview"])        # the old preview is gone
+            self.assertNotContains(r, "Preview (not saved)")
+            self.assertContains(r, 'name="preview_rates" value=""')
+            self.assertFalse(ImportHead.objects.exists())
+
+    def test_save_goes_through_when_rates_are_as_previewed(self):
+        r = self._preview_then_save(lambda: None)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(ImportHead.objects.count(), 1)
+
+    def test_new_date_after_the_preview_is_not_a_rate_change(self):
+        data = {**self.head, **self.lines((self.album.pk, "1", "1000"))}
+        seen = self.client.post("/imports/new/", {**data, "preview": ""}).context["preview"].rates_seen
+        VatRate.objects.create(rate=10, effective_from=datetime.date(2026, 12, 15))
+        r = self.client.post("/imports/new/", {**data, "date": "2026-12-20", "preview_rates": seen, "save": ""})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(ImportHead.objects.get().vat_rate, 10)
+
     def test_no_lock_for_a_missing_entry(self):
         self.assertEqual(self.client.post("/imports/99999/lock/").status_code, 404)
         self.assertFalse(EditLock.objects.exists())

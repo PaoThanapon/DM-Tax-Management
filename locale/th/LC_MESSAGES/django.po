@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 06:35+0700\n"
+"POT-Creation-Date: 2026-12-20 06:41+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -447,6 +447,15 @@ msgstr "Preview ยังไม่บันทึก"
 
 msgid "Name"
 msgstr "ชื่อ"
+
+msgid "Rates changed: not saved"
+msgstr "อัตราภาษีเปลี่ยน: ยังไม่ได้บันทึก"
+
+msgid "A tax rate in Settings changed after your preview, so the amounts would not match what you saw. Nothing was saved. Please preview again, then save."
+msgstr "อัตราภาษีใน Settings เปลี่ยนหลังจากที่คุณกด Preview ยอดที่จะบันทึกจึงไม่ตรงกับที่เห็น ระบบยังไม่ได้บันทึกอะไร กรุณากด Preview อีกครั้ง แล้วค่อยบันทึก"
+
+msgid "OK"
+msgstr "ตกลง"
 
 msgid "Add supplier"
 msgstr "เพิ่ม Supplier"

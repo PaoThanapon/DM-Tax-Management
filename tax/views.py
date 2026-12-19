@@ -1,5 +1,7 @@
 import copy
 import datetime
+import json
+from decimal import Decimal, InvalidOperation
 import uuid
 
 from django.contrib import messages
@@ -99,6 +101,27 @@ def entry_edit(request, kind, pk):
     return _entry_form(request, kind, entry, blocked=bool(other))
 
 
+def _rates_seen(entry, lines):
+    """The rates a preview was computed with, sent back with Save (see _rates_changed)."""
+    return json.dumps({"date": str(entry.date), "vat": str(entry.vat_rate),
+                       "duty": {str(l.product_id): str(l.duty_rate) for l in lines if hasattr(l, "duty_rate")}})
+
+
+def _rates_changed(seen, entry, lines):
+    """True when Settings changed a rate between Preview and Save, so the saved amounts would not be
+    the ones shown. Only for the same date: a new date rightly gives other rates."""
+    try:
+        seen = json.loads(seen)
+        if seen["date"] != str(entry.date):
+            return False
+        if Decimal(seen["vat"]) != entry.vat_rate:
+            return True
+        return any(Decimal(seen["duty"][str(l.product_id)]) != l.duty_rate
+                   for l in lines if hasattr(l, "duty_rate") and str(l.product_id) in seen["duty"])
+    except (ValueError, KeyError, TypeError, InvalidOperation):
+        return False  # nothing usable sent back: no preview to compare with
+
+
 STALE_MSG = gettext_lazy("Not saved: someone else saved this entry after you opened the form. Your changes are still in the form; open the entry again to see theirs.")
 SAVED_ONCE_MSG = gettext_lazy("This form was already saved, so it was not saved again.")
 
@@ -193,9 +216,12 @@ def _entry_form(request, kind, original, blocked=False):
             line = getattr(e, "line", None)
             (line_forms[line] if line is not None else form).add_error(None, e)
             valid = False
+    rates_changed = False
+    if valid and "save" in request.POST and _rates_changed(request.POST.get("preview_rates"), entry, lines):
+        valid, rates_changed = False, True  # not saved: the user previews again and sees the new rates
     if valid:
         if "preview" in request.POST:
-            preview, entry.preview_lines = entry, lines
+            preview, entry.preview_lines, entry.rates_seen = entry, lines, _rates_seen(entry, lines)
         elif original is None:
             entry.form_token = token
             try:
@@ -243,6 +269,7 @@ def _entry_form(request, kind, original, blocked=False):
 
     return render(request, f"tax/{kind}_form.html", {
         "form": form, "formset": formset, "preview": preview, "original": original, "kind": kind,
+        "rates_changed": rates_changed,
         "version": version, "form_token": token or "", "fx": customs_rates(kind),
         "party_msgs": {"existed": _("This name already exists, so it was picked."),
                        "failed": _("Could not add the name. Please try again.")},
