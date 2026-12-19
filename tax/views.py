@@ -1,16 +1,18 @@
 import copy
 import datetime
+import uuid
 
 from django.contrib import messages
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from .forms import ImportEditForm, ImportEntryForm, SaleEditForm, SaleEntryForm
-from .models import Customer, EntryChange, ExchangeRate, ImportEntry, SaleEntry, Supplier
+from .models import Customer, EditLock, EntryChange, ExchangeRate, ImportEntry, SaleEntry, Supplier
 from .reports import monthly_summary, write_monthly_csv, write_yearly_csv, yearly_summary
 
 KINDS = {
@@ -25,7 +27,7 @@ def parse_month(value):
         d = datetime.datetime.strptime(value or "", "%Y-%m")
         return d.year, d.month
     except ValueError:
-        today = datetime.date.today()
+        today = timezone.localdate()  # Bangkok, not the server clock
         return today.year, today.month
 
 
@@ -45,7 +47,7 @@ def parse_year(value):
             return year
     except (TypeError, ValueError):
         pass
-    return datetime.date.today().year
+    return timezone.localdate().year
 
 
 def entry_list(request, kind):
@@ -78,19 +80,48 @@ def entry_create(request, kind):
 
 
 def entry_edit(request, kind, pk):
-    return _entry_form(request, kind, get_object_or_404(KINDS[kind][0], pk=pk))
+    entry = get_object_or_404(KINDS[kind][0], pk=pk)
+    if "preview" in request.POST:  # a preview saves nothing, so it needs no lock
+        return _entry_form(request, kind, entry)
+    other = EditLock.take(kind, pk, editor_id(request))
+    if other and request.method == "GET":
+        return render(request, "tax/locked.html", {"e": entry, "kind": kind, "lock": other}, status=423)
+    if other:  # the page was left open past the lock's time and someone else took the entry
+        messages.error(request, _("Not saved: someone else is editing this entry now. Your changes are still in the form; save again when they are done."))
+    return _entry_form(request, kind, entry, blocked=bool(other))
 
 
-def _entry_form(request, kind, original):
+def editor_id(request):
+    """This browser, for edit locks: a random id kept in its session (the entry pages have no login)."""
+    return request.session.setdefault("editor", uuid.uuid4().hex)
+
+
+@require_POST
+def entry_lock(request, kind, pk):
+    """The open edit page renews its lock every minute; 409 tells it the lock was lost."""
+    other = EditLock.take(kind, pk, editor_id(request))
+    return JsonResponse({"ok": not other}, status=409 if other else 200)
+
+
+@require_POST
+def entry_unlock(request, kind, pk):
+    """Cancel on the edit page: give the lock back at once and go back to the entry."""
+    EditLock.release(kind, pk, editor_id(request))
+    return redirect(f"{kind}_detail", pk=pk)
+
+
+def _entry_form(request, kind, original, blocked=False):
     """Create (original=None) or edit an entry. 'Preview' computes without saving.
     An edit stores the reason and every changed value in EntryChange."""
     model, create_form, edit_form = KINDS[kind]
     form_class = edit_form if original else create_form
     instance = copy.deepcopy(original) if original else None  # keep original untouched for the diff
     form = form_class(request.POST or None, request.FILES or None, instance=instance)
+    if "preview" in request.POST and "reason" in form.fields:
+        form.fields["reason"].required = False  # the reason is asked for when saving, not to look
     preview = None
 
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST" and form.is_valid() and not blocked:
         entry = form.save(commit=False)
         entry.prepare()  # rates for the entry's date + computed amounts
         if "preview" in request.POST:
@@ -101,6 +132,7 @@ def _entry_form(request, kind, original):
         else:
             changes = EntryChange.diff(original, entry)
             if not changes:
+                EditLock.release(kind, entry.pk, editor_id(request))
                 messages.info(request, _("Nothing changed."))
                 return redirect(f"{kind}_detail", pk=entry.pk)
             with transaction.atomic():
@@ -109,14 +141,17 @@ def _entry_form(request, kind, original):
                 EntryChange.objects.create(
                     entry_type=kind, entry_id=entry.pk, reason=form.cleaned_data["reason"], changes=changes
                 )
+                EditLock.release(kind, entry.pk, editor_id(request))
             messages.success(request, _("Saved. %(n)d value(s) changed; see the change history below.") % {"n": len(changes)})
             return redirect(f"{kind}_detail", pk=entry.pk)
     elif request.method == "GET" and original is None:
-        form.initial.setdefault("date", datetime.date.today())
+        form.initial.setdefault("date", timezone.localdate())
 
     return render(request, f"tax/{kind}_form.html", {
-        "form": form, "preview": preview, "original": original, "fx": customs_rates(kind),
-        "party_msgs": {"existed": _("This name already exists, so it was picked.")},
+        "form": form, "preview": preview, "original": original, "kind": kind, "fx": customs_rates(kind),
+        "party_msgs": {"existed": _("This name already exists, so it was picked."),
+                       "failed": _("Could not add the name. Please try again.")},
+        "lock_msg": _("Someone else took over this entry; your changes cannot be saved. Copy them, then reload the page.") if original else "",
     })
 
 
@@ -183,6 +218,11 @@ def party_add(request, kind):
         party.full_clean()
     except ValidationError as e:
         return JsonResponse({"error": " ".join(e.messages)}, status=400)
-    party.save()
+    try:
+        with transaction.atomic():
+            party.save()
+    except IntegrityError:  # the same name added a moment ago (e.g. Enter pressed twice)
+        party = model.objects.get(name__iexact=party.name)
+        return JsonResponse({"id": party.pk, "name": party.name, "existed": True})
     return JsonResponse({"id": party.pk, "name": party.name, "existed": False}, status=201)
 

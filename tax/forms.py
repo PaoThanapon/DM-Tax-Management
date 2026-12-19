@@ -1,6 +1,8 @@
+import re
 from decimal import Decimal, InvalidOperation
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from .models import ImportEntry, SaleEntry
@@ -27,13 +29,28 @@ class MoneyInput(forms.TextInput):
             return super().format_value(value)  # blank, or the invalid text the user typed
 
 
+THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
+PLAIN_NUMBER = re.compile(r"\d[\d,]*(\.\d*)?|\.\d+")
+
+
+def plain_number(field, value):
+    """'1,234.50' or '๑,๒๓๔' -> '1234.50'. Only digits, commas and one point are a number here:
+    '1e3' or '1_000' would be read as 1000 by Python, so they are refused instead."""
+    if not isinstance(value, str):
+        return value
+    value = value.strip().translate(THAI_DIGITS)
+    if value and not PLAIN_NUMBER.fullmatch(value):
+        raise ValidationError(field.error_messages["invalid"], code="invalid")
+    return value.replace(",", "")
+
+
 class MoneyField(forms.DecimalField):
     """Accepts 1,000.50 as well as 1000.50."""
     widget = MoneyInput
     money = True  # the form template adds the currency tag
 
     def to_python(self, value):
-        return super().to_python(value.replace(",", "").strip() if isinstance(value, str) else value)
+        return super().to_python(plain_number(self, value))
 
 
 class CountField(forms.IntegerField):
@@ -44,7 +61,7 @@ class CountField(forms.IntegerField):
         super().__init__(**kwargs)
 
     def to_python(self, value):
-        return super().to_python(value.replace(",", "").strip() if isinstance(value, str) else value)
+        return super().to_python(plain_number(self, value))
 
 
 SAME_CURRENCY = _("FOB, freight and insurance use the same currency and rate; all three are converted to THB.")

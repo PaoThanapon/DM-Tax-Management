@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 03:13+0700\n"
+"POT-Creation-Date: 2026-12-20 03:34+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -317,6 +317,9 @@ msgstr "Preview"
 msgid "Save"
 msgstr "บันทึก"
 
+msgid "Cancel"
+msgstr "ยกเลิก"
+
 msgid "Required"
 msgstr "ต้องกรอก"
 
@@ -325,9 +328,6 @@ msgstr "Preview ยังไม่บันทึก"
 
 msgid "Name"
 msgstr "ชื่อ"
-
-msgid "Cancel"
-msgstr "ยกเลิก"
 
 msgid "Change history"
 msgstr "Change history"
@@ -467,18 +467,6 @@ msgstr "Settings"
 msgid "Import %(no)s"
 msgstr "Import %(no)s"
 
-msgid "Supplier"
-msgstr "Supplier"
-
-msgid "Date"
-msgstr "Date"
-
-msgid "Product"
-msgstr "Product"
-
-msgid "Qty"
-msgstr "จำนวน"
-
 #, python-format
 msgid "Rates in force on %(date)s (stored with this entry): duty %(duty)s%%, VAT %(vat)s%%. Recorded %(created)s."
 msgstr "อัตราที่มีผลวันที่ %(date)s (เก็บไว้กับรายการนี้): Duty %(duty)s%%, VAT %(vat)s%% · บันทึกเมื่อ %(created)s"
@@ -521,8 +509,17 @@ msgstr "กรอกยอดตาม Currency ใน Invoice · Import duty %%
 msgid "Preview (not saved)"
 msgstr "Preview (ยังไม่บันทึก)"
 
+msgid "Date"
+msgstr "Date"
+
 msgid "Invoice"
 msgstr "Invoice"
+
+msgid "Supplier"
+msgstr "Supplier"
+
+msgid "Product"
+msgstr "Product"
 
 msgid "Cur."
 msgstr "Cur."
@@ -552,11 +549,21 @@ msgstr "ยังไม่มีรายการ Import"
 msgid "Sale %(no)s"
 msgstr "Sale %(no)s"
 
-msgid "Customer"
-msgstr "Customer"
+#, python-format
+msgid "Someone else has been editing this entry since %(since)s."
+msgstr "มีคนกำลังแก้ไขรายการนี้อยู่ ตั้งแต่ %(since)s น."
 
-msgid "Type"
-msgstr "Type"
+msgid "Only one person can edit an entry at a time. This page checks again every 15 seconds and opens the form by itself when they save, cancel or leave the page (after 5 minutes)."
+msgstr "แก้ไขได้ทีละคน หน้านี้จะเช็คใหม่ทุก 15 วินาที และเปิดฟอร์มให้เองเมื่อคนนั้นบันทึก กดยกเลิก หรือออกจากหน้าไปแล้ว (ภายใน 5 นาที)"
+
+msgid "Back to the entry"
+msgstr "กลับไปที่รายการ"
+
+msgid "Export"
+msgstr "Export"
+
+msgid "Domestic"
+msgstr "Domestic"
 
 #, python-format
 msgid "VAT rate in force on %(date)s (stored with this entry): %(vat)s%%."
@@ -597,14 +604,14 @@ msgstr "ระบบออกเลข invoice (K-INV-00001, K-INV-00002, …) �
 msgid "New sale"
 msgstr "New sale"
 
+msgid "Type"
+msgstr "Type"
+
+msgid "Customer"
+msgstr "Customer"
+
 msgid "Amount"
 msgstr "Amount"
-
-msgid "Export"
-msgstr "Export"
-
-msgid "Domestic"
-msgstr "Domestic"
 
 msgid "Export customs doc"
 msgstr "ใบขนขาออก"
@@ -713,6 +720,9 @@ msgstr "Total %(year)s"
 msgid "All amounts in THB. Net VAT: negative (green) = VAT credit to reclaim or carry forward; positive (red) = VAT to pay."
 msgstr "ทุกยอดเป็น THB · Net VAT ติดลบ (เขียว) = ขอคืน / ยกไปหักได้ · บวก (แดง) = ต้องจ่าย"
 
+msgid "Not saved: someone else is editing this entry now. Your changes are still in the form; save again when they are done."
+msgstr "ยังไม่ได้บันทึก: ตอนนี้มีคนอื่นกำลังแก้ไขรายการนี้อยู่ ข้อมูลที่คุณกรอกยังอยู่ในฟอร์ม กดบันทึกอีกครั้งเมื่อเขาแก้เสร็จ"
+
 msgid "Nothing changed."
 msgstr "ไม่มีอะไรเปลี่ยน"
 
@@ -722,6 +732,12 @@ msgstr "บันทึกแล้ว · เปลี่ยน %(n)d ค่า 
 
 msgid "This name already exists, so it was picked."
 msgstr "มีชื่อนี้อยู่แล้ว เลือกให้แล้ว"
+
+msgid "Could not add the name. Please try again."
+msgstr "เพิ่มชื่อไม่สำเร็จ กรุณาลองอีกครั้ง"
+
+msgid "Someone else took over this entry; your changes cannot be saved. Copy them, then reload the page."
+msgstr "มีคนอื่นเข้ามาแก้ไขรายการนี้แทนแล้ว จึงบันทึกไม่ได้ คัดลอกสิ่งที่แก้ไว้ แล้วโหลดหน้าใหม่"
 
 #, python-format
 msgid "Customs rate in force from %(date)s (Settings). You can change it."
@@ -757,6 +773,9 @@ msgstr "อัตรานี้มีรายการใช้อยู่แ
 
 msgid "Save anyway"
 msgstr "บันทึกต่อ"
+
+#~ msgid "Qty"
+#~ msgstr "จำนวน"
 
 #, python-format
 #~ msgid "You are changing or deleting a rate that is already in use (%(n)s saved entries in its period)."

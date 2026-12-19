@@ -13,6 +13,7 @@
     .fact-label{font-size:.8rem;color:var(--bs-secondary-color);line-height:1.2;margin-bottom:.15rem}
     .fact-value{line-height:1.4}
   </style>
+  {% block head %}{% endblock %}
 </head>
 <body class="bg-light">
 <nav class="navbar navbar-expand navbar-dark bg-dark mb-4">
@@ -33,7 +34,7 @@
   </div>
 </nav>
 <main class="container pb-5">
-  {% for m in messages %}<div class="alert alert-{% if m.tags == 'success' %}success{% else %}info{% endif %}">{{ m }}</div>{% endfor %}
+  {% for m in messages %}<div class="alert alert-{% if m.tags == 'success' %}success{% elif m.tags == 'error' %}danger{% else %}info{% endif %}">{{ m }}</div>{% endfor %}
   {% block content %}{% endblock %}
 </main>
 <script>
@@ -72,16 +73,31 @@
   if (cur) cur.addEventListener("change", () => tags.forEach((t) => (t.textContent = cur.value)));
 
   // Money boxes: thousands commas while typing (the server accepts them); the caret stays after the same digit.
-  document.querySelectorAll("input[data-money]").forEach((el) => el.addEventListener("input", () => {
-    const before = el.value.slice(0, el.selectionStart).replace(/[^\d.]/g, "").length;
-    let [int, ...dec] = el.value.replace(el.dataset.money === "whole" ? /\D/g : /[^\d.]/g, "").split(".");
-    const zeros = int.length - (int.replace(/^0+(?=\d)/, "")).length;  // typing after the default 0
-    int = int.slice(zeros);
-    el.value = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (dec.length ? "." + dec.join("") : "");
-    let pos = 0;
-    for (let seen = 0; pos < el.value.length && seen < before - zeros; pos++) if (el.value[pos] !== ",") seen++;
-    el.setSelectionRange(pos, pos);
-  }));
+  // Thai digits count as digits; a quantity drops what follows the point (pasted "1,200.00" is 1,200,
+  // not 120,000); a second point is ignored.
+  const thai = (t) => t.replace(/[๐-๙]/g, (d) => "๐๑๒๓๔๕๖๗๘๙".indexOf(d));
+  document.querySelectorAll("input[data-money]").forEach((el) => {
+    // Delete / Backspace next to a comma removes the digit beyond it (the comma itself would come back).
+    el.addEventListener("beforeinput", (ev) => {
+      const at = el.selectionStart;
+      if (at !== el.selectionEnd) return;
+      if (ev.inputType === "deleteContentForward" && el.value[at] === ",") el.setSelectionRange(at + 1, at + 1);
+      if (ev.inputType === "deleteContentBackward" && el.value[at - 1] === ",") el.setSelectionRange(at - 1, at - 1);
+    });
+    el.addEventListener("input", () => {
+      const whole = el.dataset.money === "whole";
+      let text = thai(el.value), caret = thai(el.value.slice(0, el.selectionStart));
+      if (whole) { text = text.split(".")[0]; caret = caret.split(".")[0]; }
+      const before = caret.replace(/[^\d.]/g, "").length;
+      let [int, ...dec] = text.replace(/[^\d.]/g, "").split(".");
+      const zeros = int.length - (int.replace(/^0+(?=\d)/, "")).length;  // typing after the default 0
+      int = int.slice(zeros);
+      el.value = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (dec.length ? "." + dec[0] : "");
+      let pos = 0;
+      for (let seen = 0; pos < el.value.length && seen < before - zeros; pos++) if (el.value[pos] !== ",") seen++;
+      el.setSelectionRange(pos, pos);
+    });
+  });
 
   // Preview without reloading the page, so the files already chosen stay chosen (a browser never
   // refills a file box). Files are not sent for a preview; they go up once, with Save.
@@ -106,21 +122,28 @@
   if (dlg) {
     const nameBox = dlg.querySelector("#party-name"), msg = dlg.querySelector("[data-party-msg]");
     const msgs = JSON.parse(document.getElementById("party-msgs").textContent);
-    let target = null;
+    let target = null, opened = 0;
     document.querySelectorAll("[data-add-party]").forEach((btn) => btn.addEventListener("click", () => {
       target = btn;
       dlg.querySelector("[data-party-title]").textContent = btn.dataset.title;
       nameBox.value = ""; msg.textContent = ""; msg.className = "small mt-1";
-      dlg.showModal(); nameBox.focus();
+      opened++; dlg.showModal(); nameBox.focus();
     }));
-    dlg.querySelector("[data-party-ok]").addEventListener("click", async (ev) => {
+    const ok = dlg.querySelector("[data-party-ok]");
+    ok.addEventListener("click", async (ev) => {
       ev.preventDefault();  // stay open until the server answers
+      if (ok.disabled) return;  // Enter pressed twice: one request
       const body = new FormData();
       body.append("name", nameBox.value);
       body.append("csrfmiddlewaretoken", document.querySelector("[name=csrfmiddlewaretoken]").value);
-      const res = await fetch(target.dataset.addParty, { method: "POST", body });
-      const data = await res.json();
-      if (!res.ok) { msg.textContent = data.error; msg.className = "small mt-1 text-danger"; return; }
+      let res, data;
+      ok.disabled = true;
+      try {
+        res = await fetch(target.dataset.addParty, { method: "POST", body });
+        data = await res.json();
+      } catch { data = { error: msgs.failed }; res = { ok: false }; }  // offline, or an error page
+      finally { ok.disabled = false; }
+      if (!res.ok) { msg.textContent = data.error || msgs.failed; msg.className = "small mt-1 text-danger"; return; }
       const select = document.getElementById(target.dataset.select);
       if (![...select.options].some((o) => o.value === String(data.id))) {
         const opt = new Option(data.name, data.id);
@@ -131,7 +154,8 @@
       select.dispatchEvent(new Event("change"));
       if (data.existed) {
         msg.textContent = msgs.existed; msg.className = "small mt-1 text-success";
-        setTimeout(() => dlg.close(), 900);
+        const now = opened;
+        setTimeout(() => { if (now === opened) dlg.close(); }, 900);  // not a popup opened again since
       } else dlg.close();
     });
     dlg.querySelector("[data-party-cancel]").addEventListener("click", () => dlg.close());
@@ -139,6 +163,16 @@
       if (ev.key === "Enter") { ev.preventDefault(); dlg.querySelector("[data-party-ok]").click(); }
     });
   }
+
+  // Edit page: one person edits at a time. Renew the lock every minute; if someone else got it
+  // (this page was left too long), say so, since Save would be refused.
+  const unlock = document.getElementById("unlock-form");
+  if (unlock) setInterval(async () => {
+    try {
+      const res = await fetch(unlock.dataset.lockUrl, { method: "POST", body: new FormData(unlock) });
+      document.querySelector("[data-lock-lost]").hidden = res.status !== 409;
+    } catch { /* offline for a moment: the next minute tries again */ }
+  }, 60000);
 
   // Sales: the customs document (export declaration) is only asked for exports.
   const st = document.getElementById("id_sale_type"), doc = document.getElementById("id_customs_doc");

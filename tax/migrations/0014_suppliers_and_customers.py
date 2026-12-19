@@ -8,16 +8,28 @@ from django.db import migrations, models
 def to_rows(apps, schema_editor):
     for model, field, party in [("ImportEntry", "supplier", "Supplier"), ("SaleEntry", "customer", "Customer")]:
         Entry, Party = apps.get_model("tax", model), apps.get_model("tax", party)
-        rows = {}
+        rows, invoices = {}, set()
         for e in Entry.objects.order_by("pk"):  # the first spelling typed names the row
             name = " ".join(getattr(e, field).split())
             if not name:
-                continue  # a sale with no customer stays without one
+                if field == "customer":
+                    continue  # a sale with no customer stays without one
+                name = "-"  # an import must have a supplier
             row = rows.get(name.lower())
             if row is None:
                 row = rows[name.lower()] = Party.objects.create(name=name)
             setattr(e, f"{field}_ref", row)
-            e.save(update_fields=[f"{field}_ref"])
+            update = [f"{field}_ref"]
+            if field == "supplier":
+                # "Seoul Music" and "Seoul  Music" could each have an INV-1; merged into one supplier,
+                # the later one is renamed INV-1 (2) so the new one-invoice-per-supplier rule holds.
+                base, n = e.invoice_no, 1
+                while (row.pk, e.invoice_no.lower()) in invoices:
+                    n += 1
+                    e.invoice_no = f"{base[:45]} ({n})"
+                invoices.add((row.pk, e.invoice_no.lower()))
+                update.append("invoice_no")
+            e.save(update_fields=update)
 
 
 def party(name, verbose, plural):

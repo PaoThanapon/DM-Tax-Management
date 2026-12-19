@@ -1,10 +1,14 @@
+import datetime
+import unicodedata
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import FieldDoesNotExist, ValidationError
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.db.models.functions import Lower
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .calc import calculate_import_tax, calculate_sale_tax, money, to_thb
@@ -88,7 +92,10 @@ class Party(models.Model):
         return self.name
 
     def clean(self):
-        self.name = " ".join(self.name.split())  # "Seoul  Music " is "Seoul Music", before the unique check
+        # "Seoul  Music " is "Seoul Music", before the unique check; invisible characters (zero-width
+        # spaces, control codes) are dropped so two names that look the same are the same.
+        name = " ".join(self.name.split())
+        self.name = "".join(ch for ch in name if unicodedata.category(ch)[0] != "C")
 
     def save(self, *args, **kwargs):
         self.clean()
@@ -374,7 +381,9 @@ ENTRY_MODELS = {"import": ImportEntry, "sale": SaleEntry}
 def _as_text(field, value):
     """A value as stored in the change history. Decimals get the field's places, so a typed
     200000 is kept as 200000.00 like the saved value it replaces."""
-    if isinstance(field, models.DecimalField) and value not in (None, ""):
+    if value in (None, ""):
+        return ""  # e.g. a customer taken off a sale
+    if isinstance(field, models.DecimalField):
         return str(Decimal(value).quantize(Decimal(1).scaleb(-field.decimal_places)))
     return str(value)
 
@@ -413,11 +422,12 @@ class EntryChange(models.Model):
             try:
                 field = meta.get_field(name)
             except FieldDoesNotExist:
-                out.append((name, old, new))  # label stored by an older version
+                out.append((name, old or "–", new or "–"))  # label stored by an older version
                 continue
             if isinstance(field, models.DecimalField):
                 old, new = _with_commas(old), _with_commas(new)
-            out.append((field.verbose_name, old, new))
+            blank = ("", "None")  # "None": how a missing value was stored before
+            out.append((field.verbose_name, "–" if old in blank else old, "–" if new in blank else new))
         return out
 
     @staticmethod
@@ -432,3 +442,40 @@ class EntryChange(models.Model):
                 continue
             rows.append([f.name, _as_text(f, getattr(old, f.name)), _as_text(f, getattr(new, f.name))])
         return rows
+
+
+class EditLock(models.Model):
+    """One person edits an entry at a time. Opening the edit page takes the lock; the open page renews
+    it every minute, Save or Cancel gives it back, and a closed tab lets it run out after LOCK_TTL.
+    There is no login on the entry pages, so the holder is a browser (a random id in its session)."""
+    LOCK_TTL = datetime.timedelta(minutes=5)
+
+    entry_type = models.CharField(max_length=10)
+    entry_id = models.PositiveIntegerField()
+    holder = models.CharField(max_length=32)
+    since = models.DateTimeField()
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["entry_type", "entry_id"], name="one_lock_per_entry")]
+
+    @classmethod
+    def take(cls, kind, pk, holder):
+        """Take or renew the lock. Returns None when it is ours, else the other browser's lock.
+        Each step is one UPDATE or INSERT, so two browsers can never both get it."""
+        now = timezone.now()
+        mine = cls.objects.filter(entry_type=kind, entry_id=pk)
+        if mine.filter(holder=holder).update(expires_at=now + cls.LOCK_TTL):
+            return None  # renewed
+        if mine.filter(expires_at__lte=now).update(holder=holder, since=now, expires_at=now + cls.LOCK_TTL):
+            return None  # the last holder's lock ran out
+        try:
+            with transaction.atomic():  # a savepoint, so a clash does not spoil an outer transaction
+                cls.objects.create(entry_type=kind, entry_id=pk, holder=holder, since=now, expires_at=now + cls.LOCK_TTL)
+            return None
+        except IntegrityError:
+            return mine.first()  # someone else holds it
+
+    @classmethod
+    def release(cls, kind, pk, holder):
+        cls.objects.filter(entry_type=kind, entry_id=pk, holder=holder).delete()

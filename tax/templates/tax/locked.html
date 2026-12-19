@@ -1,0 +1,11 @@
+{% extends "tax/base.html" %}{% load i18n %}
+{% block title %}{% if kind == "import" %}{% blocktranslate with no=e.invoice_no %}Import {{ no }}{% endblocktranslate %}{% else %}{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}{% endif %}{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="15">{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{% if kind == "import" %}{% blocktranslate with no=e.invoice_no %}Import {{ no }}{% endblocktranslate %}{% else %}{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}{% endif %}</h1>
+<div class="alert alert-warning" style="max-width:640px">
+  <div class="fw-semibold mb-1">⏳ {% blocktranslate with since=lock.since|time:"H:i" %}Someone else has been editing this entry since {{ since }}.{% endblocktranslate %}</div>
+  {% translate "Only one person can edit an entry at a time. This page checks again every 15 seconds and opens the form by itself when they save, cancel or leave the page (after 5 minutes)." %}
+</div>
+<a class="btn btn-outline-secondary" href="{% url kind|add:'_detail' e.pk %}">{% translate "Back to the entry" %}</a>
+{% endblock %}

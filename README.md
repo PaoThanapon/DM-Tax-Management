@@ -89,6 +89,10 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
 - Suppliers and customers are tables (`Supplier`, `Customer`) picked from a dropdown. "+ Add" next to
   the dropdown opens a popup that adds a name without leaving the form (an existing name, in any case,
   is picked instead). Names can be renamed in Settings; one that is used by an entry cannot be deleted.
+- One person edits an entry at a time (`EditLock`). The edit page takes the lock and renews it every
+  minute; Save or Cancel gives it back, and a closed tab lets it run out after 5 minutes. Anyone else
+  sees a "being edited" page that opens the form by itself when the entry is free. A save that comes
+  after the lock was lost is refused, with the typed values kept in the form.
 - Imports: supplier is required, and an invoice no. may repeat across suppliers but not within one
   supplier (invoice no. case-insensitive; enforced by a DB constraint). Sales: customer is optional.
 - Sales: we issue the invoice, so the app numbers it on save: `K-INV-00001`, `K-INV-00002`, …

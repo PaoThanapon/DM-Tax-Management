@@ -1,11 +1,13 @@
 import datetime
 import os
+from unittest.mock import patch
 from decimal import Decimal as D
 
+from django.utils import timezone
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 
 from .calc import calculate_import_tax, calculate_sale_tax
-from .models import Customer, DutyRate, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, Supplier, VatRate
+from .models import Customer, DutyRate, EditLock, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, Supplier, VatRate
 
 
 class ImportTaxTests(SimpleTestCase):
@@ -891,7 +893,98 @@ class PartyTests(TestCase):
         e = SaleEntry.objects.get()
         self.assertIsNone(e.customer)
         self.client.post(f"/sales/{e.pk}/edit/", {**sale, "customer": cust("Busan Pop").pk, "reason": "fix"})
-        self.assertIn(["customer", "None", "Busan Pop"], EntryChange.objects.get().changes)
+        self.assertIn(["customer", "", "Busan Pop"], EntryChange.objects.get().changes)
+
+
+class EditLockTests(TestCase):
+    """One person edits an entry at a time; the next one waits until it is saved, cancelled or left."""
+
+    def setUp(self):
+        EditTests.setUp(self)
+        self.other = self.client_class()
+        for c in (self.client, self.other):
+            c.cookies["django_language"] = "en"
+
+    def test_second_editor_waits(self):
+        self.assertContains(self.client.get(self.url), 'name="save"')
+        r = self.other.get(self.url)
+        self.assertEqual(r.status_code, 423)
+        self.assertContains(r, "Someone else has been editing this entry since", status_code=423)
+        self.assertContains(r, 'http-equiv="refresh" content="15"', status_code=423)
+        self.assertNotContains(r, 'name="save"', status_code=423)
+        self.assertContains(self.client.get(self.url), 'name="save"')  # the holder can reopen it
+
+    def test_save_gives_the_lock_back(self):
+        self.client.get(self.url)
+        self.client.post(self.url, {**self.form, "fob": "200,000", "reason": "fix", "save": ""})
+        self.assertFalse(EditLock.objects.exists())
+        self.assertContains(self.other.get(self.url), 'name="save"')
+
+    def test_cancel_gives_the_lock_back(self):
+        r = self.client.get(self.url)
+        self.assertContains(r, 'form="unlock-form"')
+        self.assertRedirects(self.client.post(f"/imports/{self.entry.pk}/unlock/"), f"/imports/{self.entry.pk}/")
+        self.assertContains(self.other.get(self.url), 'name="save"')
+
+    def test_lock_runs_out(self):
+        self.client.get(self.url)
+        EditLock.objects.update(expires_at=timezone.now() - datetime.timedelta(seconds=1))
+        self.assertContains(self.other.get(self.url), 'name="save"')
+        self.assertEqual(self.client.post(f"/imports/{self.entry.pk}/lock/").status_code, 409)  # lost
+        self.assertEqual(self.other.post(f"/imports/{self.entry.pk}/lock/").status_code, 200)   # renewed
+
+    def test_save_refused_when_someone_else_holds_it(self):
+        self.client.get(self.url)
+        EditLock.objects.update(expires_at=timezone.now() - datetime.timedelta(seconds=1))
+        self.other.get(self.url)
+        r = self.client.post(self.url, {**self.form, "fob": "999,999", "reason": "late", "save": ""})
+        self.assertContains(r, "Not saved: someone else is editing this entry now.")
+        self.assertContains(r, 'value="999,999"')  # what was typed stays in the form
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.fob, 100000)
+        self.assertFalse(EntryChange.objects.exists())
+
+    def test_preview_needs_no_lock_and_no_reason(self):
+        self.other.get(self.url)
+        r = self.client.post(self.url, {**self.form, "fob": "200,000", "preview": ""})
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNotNone(r.context["preview"])
+        self.assertContains(r, "211,000.00")  # CIF with the new FOB
+
+
+class BugSweepTests(TestCase):
+    """Fixes from the full bug check (2026-12-20)."""
+
+    def setUp(self):
+        self.album = make_album()
+        self.form = {
+            "date": "2026-12-01", "invoice_no": "INV-1", "supplier": sup("S").pk, "product": self.album.pk, "quantity": "1",
+            "currency": "THB", "exchange_rate": "1", "fob": "100,000", "freight": "0", "insurance": "0",
+        }
+
+    def test_money_takes_only_plain_numbers(self):
+        for text in ["1e3", "1_000", "-5", "1.2.3", "0x10"]:
+            r = self.client.post("/imports/new/", {**self.form, "fob": text, "preview": ""})
+            self.assertTrue(r.context["form"].has_error("fob", "invalid"), text)
+        r = self.client.post("/imports/new/", {**self.form, "fob": "๑๐๐,๐๐๐", "quantity": "๑,๒๐๐", "save": ""})
+        e = ImportEntry.objects.get()
+        self.assertEqual((e.fob, e.quantity), (100000, 1200))
+
+    def test_invisible_characters_are_dropped_from_names(self):
+        sup("ab")
+        r = self.client.post("/suppliers/new/", {"name": "a\u200bb"})
+        self.assertEqual(r.json()["existed"], True)
+        self.assertEqual(self.client.post("/suppliers/new/", {"name": "\u200b\x00"}).status_code, 400)
+
+    def test_cleared_customer_shows_a_dash_in_history(self):
+        change = EntryChange(entry_type="sale", entry_id=1, reason="r",
+                             changes=[["customer", "Shop", ""], ["customer", "None", "Shop"]])
+        self.assertEqual([row[1:] for row in change.rows], [("Shop", "–"), ("–", "Shop")])
+
+    def test_new_entry_date_is_bangkok_today(self):
+        with patch("django.utils.timezone.now", return_value=datetime.datetime(2026, 12, 31, 18, 0, tzinfo=datetime.UTC)):
+            r = self.client.get("/imports/new/")  # 01:00 on 1 Jan in Bangkok
+        self.assertContains(r, 'value="2027-01-01"')
 
 
 class PartyMigrationTests(TransactionTestCase):
@@ -920,4 +1013,24 @@ class PartyMigrationTests(TransactionTestCase):
         self.assertEqual(sorted(Supplier.objects.values_list("name", flat=True)), ["Hanbit", "Seoul Music"])
         self.assertEqual(ImportEntry.objects.get(invoice_no="2").supplier.name, "Seoul Music")
         self.assertEqual([str(e.customer) for e in SaleEntry.objects.order_by("invoice_seq")], ["None", "Shop"])
+
+    def test_merged_names_with_the_same_invoice(self):
+        """'Seoul Music' and 'Seoul  Music' both had INV-1: merged, the later one becomes 'INV-1 (2)'."""
+        from django.db import connection
+        from django.db.migrations.executor import MigrationExecutor
+        ex = MigrationExecutor(connection)
+        ex.migrate([("tax", "0013_customs_doc_labels")])
+        apps = ex.loader.project_state([("tax", "0013_customs_doc_labels")]).apps
+        P, I = apps.get_model("tax", "Product"), apps.get_model("tax", "ImportEntry")
+        p = P.objects.create(sku="A", name="A")
+        row = dict(date=datetime.date(2026, 12, 1), product=p, quantity=1, currency="THB", exchange_rate=1, vat_rate=7,
+                   fob=1, freight=0, insurance=0, fob_thb=1, freight_thb=0, insurance_thb=0, cif=1, duty=0,
+                   vat=0, total_tax=0, landed_cost=1, total_paid=1, duty_rate=0)
+        I.objects.create(invoice_no="INV-1", supplier="Seoul Music", **row)
+        I.objects.create(invoice_no="inv-1", supplier="Seoul  Music", **row)
+        I.objects.create(invoice_no="X", supplier="   ", **row)
+        ex = MigrationExecutor(connection)
+        ex.migrate(ex.loader.graph.leaf_nodes())
+        self.assertEqual(sorted(ImportEntry.objects.values_list("invoice_no", flat=True)), ["INV-1", "X", "inv-1 (2)"])
+        self.assertEqual(ImportEntry.objects.get(invoice_no="X").supplier.name, "-")
 

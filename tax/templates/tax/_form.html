@@ -1,5 +1,6 @@
 {% load i18n %}<form method="post" enctype="multipart/form-data" class="card card-body mb-4">
   {% csrf_token %}
+  {% if original %}<div class="alert alert-danger" data-lock-lost hidden>{{ lock_msg }}</div>{% endif %}
   <div data-errors="__all__">{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}</div>
   <div class="row g-3">
     {% for field in form %}
@@ -16,11 +17,16 @@
   <div class="mt-3 d-flex gap-2">
     <button name="preview" class="btn btn-outline-primary">{% translate "Preview tax" %}</button>
     <button name="save" class="btn btn-primary">{% translate "Save" %}</button>
+    {% if original %}<button form="unlock-form" class="btn btn-outline-secondary ms-auto">{% translate "Cancel" %}</button>{% endif %}
   </div>
   {{ fx|json_script:"fx-rates" }}
   <div class="form-text"><span class="text-danger">*</span> {% translate "Required" %} · {% translate "Preview does not save." %}</div>
 </form>
 {# Outside the entry form: a form cannot hold another one, and these buttons must never submit it. #}
+{% if original %}{% with unlock=kind|add:"_unlock" lock=kind|add:"_lock" %}
+  {# Cancel gives the edit lock back; the page renews the lock every minute while it is open. #}
+  <form id="unlock-form" method="post" action="{% url unlock original.pk %}" data-lock-url="{% url lock original.pk %}">{% csrf_token %}</form>
+{% endwith %}{% endif %}
   <dialog id="party-dialog" class="rounded border-0 shadow p-0" style="width:min(420px,92vw)">
     <div class="p-3">
       <h2 class="h5 mb-3" data-party-title></h2>
