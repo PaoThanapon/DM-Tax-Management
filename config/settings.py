@@ -79,6 +79,13 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # Every transaction takes SQLite's write lock when it starts, not at its first write: two
+        # writers then wait their turn (up to the timeout) instead of failing with "database is locked"
+        # or both reading the same max (sale invoice numbers).
+        'OPTIONS': {'transaction_mode': 'IMMEDIATE', 'timeout': 20},
+        # Tests use a file too (deleted afterwards): an in-memory SQLite locks differently, and the
+        # concurrency tests must see the same locking as the real database.
+        'TEST': {'NAME': BASE_DIR / 'test_db.sqlite3'},
     }
 }
 

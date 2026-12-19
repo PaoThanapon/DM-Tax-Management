@@ -4,13 +4,13 @@ import uuid
 
 from django.contrib import messages
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Sum
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, gettext_lazy
 
 from .forms import ImportEditForm, ImportEntryForm, SaleEditForm, SaleEntryForm
 from .models import Customer, EditLock, EntryChange, ExchangeRate, ImportEntry, SaleEntry, Supplier
@@ -96,17 +96,11 @@ def entry_edit(request, kind, pk):
         return render(request, "tax/locked.html", {"e": entry, "kind": kind, "lock": other}, status=423)
     if other:  # the page was left open past the lock's time and someone else took the entry
         messages.error(request, _("Not saved: someone else is editing this entry now. Your changes are still in the form; save again when they are done."))
-    elif request.method == "POST" and request.POST.get("version") != str(entry_version(kind, pk)):
-        # Someone saved (or voided) the entry after this form was opened, e.g. while this page sat
-        # past its lock: saving the old form would silently undo their change.
-        other = True
-        messages.error(request, _("Not saved: someone else saved this entry after you opened the form. Your changes are still in the form; open the entry again to see theirs."))
     return _entry_form(request, kind, entry, blocked=bool(other))
 
 
-def entry_version(kind, pk):
-    """Changes with every saved edit, void or restore of the entry: the newest history row's id."""
-    return EntryChange.objects.filter(entry_type=kind, entry_id=pk).order_by("-id").values_list("id", flat=True).first() or 0
+STALE_MSG = gettext_lazy("Not saved: someone else saved this entry after you opened the form. Your changes are still in the form; open the entry again to see theirs.")
+SAVED_ONCE_MSG = gettext_lazy("This form was already saved, so it was not saved again.")
 
 
 def editor_id(request):
@@ -137,7 +131,8 @@ def entry_void(request, kind, pk, restore=False):
         with transaction.atomic():
             # Only from the state checked above, so a double click logs one change, not two.
             done = model.objects.filter(pk=pk, voided_at__isnull=not restore).update(
-                voided_at=None if restore else timezone.now(), void_reason="" if restore else reason)
+                voided_at=None if restore else timezone.now(), void_reason="" if restore else reason,
+                version=F("version") + 1)  # an edit form opened before this can no longer save
             if not done:
                 return redirect(f"{kind}_detail", pk=pk)
             EntryChange.objects.create(entry_type=kind, entry_id=pk, reason=reason, changes=[
@@ -174,6 +169,14 @@ def _entry_form(request, kind, original, blocked=False):
     if "preview" in request.POST and "reason" in form.fields:
         form.fields["reason"].required = False  # the reason is asked for when saving, not to look
     preview = None
+    # The version this edit form was opened at; a new-entry form carries a one-time token instead.
+    version = request.POST.get("version") if request.method == "POST" else (original.version if original else "")
+    token = _uuid_or_none(request.POST.get("form_token")) if request.method == "POST" else uuid.uuid4()
+    if original and request.method == "POST" and "preview" not in request.POST and version != str(original.version):
+        blocked = True  # quick check; the save below checks again in the same statement that writes
+        messages.error(request, STALE_MSG)
+    if original is None and token and "save" in request.POST and model.objects.filter(form_token=token).exists():
+        return _saved_once(request, kind, token)
 
     if request.method == "POST" and form.is_valid() and not blocked:
         entry = form.save(commit=False)
@@ -181,7 +184,14 @@ def _entry_form(request, kind, original, blocked=False):
         if "preview" in request.POST:
             preview = entry
         elif original is None:
-            entry.save()
+            entry.form_token = token
+            try:
+                with transaction.atomic():
+                    entry.save()
+            except IntegrityError:
+                if token and model.objects.filter(form_token=token).exists():  # the same form, sent twice at once
+                    return _saved_once(request, kind, token)
+                raise
             return redirect(f"{kind}_detail", pk=entry.pk)
         else:
             changes = EntryChange.diff(original, entry)
@@ -190,7 +200,14 @@ def _entry_form(request, kind, original, blocked=False):
                 messages.info(request, _("Nothing changed."))
                 return redirect(f"{kind}_detail", pk=entry.pk)
             with transaction.atomic():
-                entry.save()
+                # Claim the version in one statement: of two saves of the same form only one gets 1 row
+                # back, and a save from a form opened before a newer edit / void gets 0.
+                if not model.objects.filter(pk=entry.pk, version=original.version, voided_at=None).update(version=F("version") + 1):
+                    messages.error(request, STALE_MSG)
+                    return _entry_form(request, kind, original, blocked=True)
+                entry.version = original.version + 1
+                # Only the form's fields and what is computed from them: never the void columns.
+                entry.save(update_fields=[f.name for f in model._meta.concrete_fields if f.name not in NOT_EDITED])
                 changes = EntryChange.diff(original, entry)  # again: an upload gets its stored name on save
                 EntryChange.objects.create(
                     entry_type=kind, entry_id=entry.pk, reason=form.cleaned_data["reason"], changes=changes
@@ -203,11 +220,28 @@ def _entry_form(request, kind, original, blocked=False):
 
     return render(request, f"tax/{kind}_form.html", {
         "form": form, "preview": preview, "original": original, "kind": kind,
-        "version": request.POST.get("version") or (entry_version(kind, original.pk) if original else ""), "fx": customs_rates(kind),
+        "version": version, "form_token": token or "", "fx": customs_rates(kind),
         "party_msgs": {"existed": _("This name already exists, so it was picked."),
                        "failed": _("Could not add the name. Please try again.")},
         "lock_msg": _("Someone else took over this entry; your changes cannot be saved. Copy them, then reload the page.") if original else "",
+        "idle_msg": _("No typing or clicks for 15 minutes, so this entry is now free for others to edit. Saving still works if nobody else has saved it meanwhile.") if original else "",
     })
+
+
+NOT_EDITED = {"id", "created_at", "voided_at", "void_reason", "form_token", "invoice_seq"}
+
+
+def _uuid_or_none(value):
+    try:
+        return uuid.UUID(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _saved_once(request, kind, token):
+    """The same new-entry form arrived again: show the entry it already made, not a second one."""
+    messages.info(request, SAVED_ONCE_MSG)
+    return redirect(f"{kind}_detail", pk=KINDS[kind][0].objects.get(form_token=token).pk)
 
 
 def customs_rates(kind):
@@ -272,6 +306,9 @@ def party_add(request, kind):
     try:
         party.full_clean()
     except ValidationError as e:
+        existing = model.objects.filter(name__iexact=party.name).first()
+        if existing:  # added by someone else since the check above
+            return JsonResponse({"id": existing.pk, "name": existing.name, "existed": True})
         return JsonResponse({"error": " ".join(e.messages)}, status=400)
     try:
         with transaction.atomic():

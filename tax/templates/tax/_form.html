@@ -1,6 +1,7 @@
-{% load i18n %}<form method="post" enctype="multipart/form-data" class="card card-body mb-4">
+{% load i18n %}<form method="post" enctype="multipart/form-data" class="card card-body mb-4" data-send-once>
   {% csrf_token %}
-  {% if original %}<input type="hidden" name="version" value="{{ version }}"><div class="alert alert-danger" data-lock-lost hidden>{{ lock_msg }}</div>{% endif %}
+  {% if not original %}<input type="hidden" name="form_token" value="{{ form_token }}">{% endif %}
+  {% if original %}<input type="hidden" name="version" value="{{ version }}"><div class="alert alert-warning" data-lock-idle hidden>{{ idle_msg }}</div><div class="alert alert-danger" data-lock-lost hidden>{{ lock_msg }}</div>{% endif %}
   <div data-errors="__all__">{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}</div>
   <div class="row g-3">
     {% for field in form %}

@@ -1,8 +1,10 @@
 import datetime
 import os
+import threading
 from unittest.mock import patch
 from decimal import Decimal as D
 
+from django.db import connection
 from django.utils import timezone
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 
@@ -1211,3 +1213,102 @@ class PartyMigrationTests(TransactionTestCase):
         self.assertEqual(sorted(ImportEntry.objects.values_list("invoice_no", flat=True)), ["INV-1", "X", "inv-1 (2)"])
         self.assertEqual(ImportEntry.objects.get(invoice_no="X").supplier.name, "-")
 
+
+
+def at_once(n, fn):
+    """Run fn(i) n times at the same moment, each in its own thread and database connection."""
+    out, start = [None] * n, threading.Barrier(n)
+
+    def run(i):
+        try:
+            start.wait()
+            out[i] = fn(i)
+        finally:
+            connection.close()
+    threads = [threading.Thread(target=run, args=(i,)) for i in range(n)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    return out
+
+
+class ConcurrencyTests(TransactionTestCase):
+    """Double clicks, resent forms and several people at once: nothing saved twice, nothing lost, no 500."""
+
+    def setUp(self):
+        VatRate.objects.get_or_create(effective_from=datetime.date(2000, 1, 1), defaults={"rate": 7})
+        self.album = make_album()
+        self.sale = {"date": "2026-12-01", "sale_type": "DOMESTIC", "product": self.album.pk, "quantity": 1,
+                     "currency": "THB", "exchange_rate": "1", "amount": "1000", "save": ""}
+        self.client.cookies["django_language"] = "en"
+
+    def entry(self):
+        return ImportEntry.objects.create(date=datetime.date(2026, 12, 1), invoice_no="A", supplier=sup("S"),
+                                          product=self.album, currency="THB", exchange_rate=1, fob=1000, freight=0, insurance=0)
+
+    def edit_form(self, e, version, **kw):
+        return {"date": "2026-12-01", "invoice_no": "A", "supplier": e.supplier_id, "product": self.album.pk,
+                "quantity": 1, "currency": "THB", "exchange_rate": "1", "fob": "2,000", "freight": "0",
+                "insurance": "0", "reason": "r", "save": "", "version": version, **kw}
+
+    def test_sales_saved_at_once_get_their_own_numbers(self):
+        codes = at_once(6, lambda i: self.client_class().post("/sales/new/", self.sale).status_code)
+        self.assertEqual(codes, [302] * 6)
+        self.assertEqual(sorted(SaleEntry.objects.values_list("invoice_seq", flat=True)), [1, 2, 3, 4, 5, 6])
+
+    def test_new_entry_form_sent_again_saves_once(self):
+        token = self.client.get("/sales/new/").context["form_token"]
+        r = self.client.post("/sales/new/", {**self.sale, "form_token": token})
+        r2 = self.client.post("/sales/new/", {**self.sale, "form_token": token}, follow=True)
+        self.assertRedirects(r2, r.url)
+        self.assertContains(r2, "This form was already saved")
+        codes = at_once(4, lambda i: self.client_class().post("/sales/new/", {**self.sale, "form_token": token}).status_code)
+        self.assertEqual(codes, [302] * 4)
+        self.assertEqual(SaleEntry.objects.count(), 1)
+
+    def test_edit_saved_twice_at_once_is_logged_once(self):
+        e = self.entry()
+        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
+        cookies = self.client.cookies
+
+        def save(i):
+            c = self.client_class()
+            c.cookies = cookies  # the same browser: a double click
+            return c.post(f"/imports/{e.pk}/edit/", self.edit_form(e, version)).status_code
+        self.assertEqual(sorted(at_once(2, save)), [200, 302])
+        self.assertEqual(EntryChange.objects.count(), 1)
+        e.refresh_from_db()
+        self.assertEqual((e.fob, e.version), (2000, 1))
+
+    def test_edit_and_void_at_once_never_undo_the_void(self):
+        e = self.entry()
+        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
+        cookies = self.client.cookies
+
+        def act(i):  # two tabs of one browser: one saves the edit, the other voids
+            c = self.client_class()
+            c.cookies = cookies
+            if i == 0:
+                return c.post(f"/imports/{e.pk}/edit/", self.edit_form(e, version)).status_code
+            return c.post(f"/imports/{e.pk}/void/", {"reason": "duplicate"}).status_code
+        at_once(2, act)
+        e.refresh_from_db()
+        voids = [c for c in EntryChange.objects.values_list("changes", flat=True) if c[0][0] == "status"]
+        self.assertEqual(e.is_voided, bool(voids))  # the history and the row agree
+        self.assertEqual(e.version, EntryChange.objects.count())
+
+    def test_void_pressed_at_once_logs_once(self):
+        e = self.entry()
+        at_once(4, lambda i: self.client_class().post(f"/imports/{e.pk}/void/", {"reason": "x"}).status_code)
+        self.assertEqual(EntryChange.objects.count(), 1)
+
+    def test_one_editor_when_many_open_at_once(self):
+        e = self.entry()
+        codes = at_once(6, lambda i: self.client_class().get(f"/imports/{e.pk}/edit/").status_code)
+        self.assertEqual(sorted(codes), [200] + [423] * 5)
+
+    def test_same_name_added_at_once_is_one_supplier_and_no_error(self):
+        codes = at_once(5, lambda i: self.client_class().post("/suppliers/new/", {"name": "New Co"}).status_code)
+        self.assertEqual(sorted(codes), [200] * 4 + [201])
+        self.assertEqual(Supplier.objects.filter(name="New Co").count(), 1)

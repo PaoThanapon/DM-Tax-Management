@@ -181,9 +181,18 @@
 
   // Edit page: one person edits at a time. Renew the lock every minute; if someone else got it
   // (this page was left too long), say so, since Save would be refused.
+  // After 15 minutes without typing or clicking, stop renewing so a forgotten tab does not keep
+  // the entry from everyone else; the lock then runs out on its own.
   const unlock = document.getElementById("unlock-form");
   if (unlock) {
+    let lastUsed = Date.now();
+    ["input", "keydown", "pointerdown"].forEach((t) => document.addEventListener(t, () => { lastUsed = Date.now(); }));
     const beat = setInterval(async () => {
+      if (Date.now() - lastUsed > 15 * 60000) {
+        document.querySelector("[data-lock-idle]").hidden = false;
+        clearInterval(beat);
+        return;
+      }
       try {
         const res = await fetch(unlock.dataset.lockUrl, { method: "POST", body: new FormData(unlock) });
         if (res.status === 409) {  // lost: stay warned, and never take the lock back silently
@@ -193,6 +202,13 @@
       } catch { /* offline for a moment: the next minute tries again */ }
     }, 60000);
   }
+
+  // Save sends the form once: a second click (or Enter) while the page is loading does nothing.
+  // The server also refuses a repeat (one-time token / version), this just spares the round trip.
+  document.querySelectorAll("form[data-send-once]").forEach((f) => f.addEventListener("submit", (ev) => {
+    if (f.dataset.sent) ev.preventDefault(); else f.dataset.sent = "1";
+  }));
+  window.addEventListener("pageshow", () => document.querySelectorAll("form[data-sent]").forEach((f) => delete f.dataset.sent));
 
   // Buttons that open / close a <dialog> (e.g. Void entry, which asks for a reason).
   document.querySelectorAll("[data-open-dialog]").forEach((b) => b.addEventListener("click", () => {

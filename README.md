@@ -89,8 +89,18 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
 - Suppliers and customers are tables (`Supplier`, `Customer`) picked from a dropdown. "+ Add" next to
   the dropdown opens a popup that adds a name without leaving the form (an existing name, in any case,
   is picked instead). Names can be renamed in Settings; one that is used by an entry cannot be deleted.
-- An edit form carries the entry's version (its newest change-history id). A save is refused, with
-  the typed values kept, if someone saved, voided or restored the entry after the form was opened.
+- Concurrency and repeats (covered by `ConcurrencyTests`, which fire requests from several threads):
+  - Each entry has a `version` (+1 on every saved edit, void and restore). A save claims it with one
+    conditional UPDATE (`WHERE version = <version the form was opened at>`), so of two saves of the
+    same form only one goes through, and a form opened before someone else's save, void or restore is
+    refused with the typed values kept. An edit writes only the form's fields, never the void columns.
+  - A new-entry form carries a one-time `form_token` (unique column): the same form sent twice saves
+    once and the second send shows the saved entry. The Save button also sends the form only once.
+  - SQLite runs in `IMMEDIATE` transaction mode, so writers queue instead of failing with "database
+    is locked", and two sales saved at once get consecutive invoice numbers.
+  - Known limits: the edit lock belongs to a browser, not a tab (no login yet), and opening the edit
+    page (a GET) takes it. Preview and Save look rates up separately, so a rate changed in Settings
+    in between shows up only after saving. A file uploaded by a save that then fails stays in `media/`.
 - Migrations can be reversed only back to 0014: 0014 turns typed supplier/customer names into rows
   and has no way back.
 - Entries are voided, never deleted: "Void entry" asks for a reason (logged in the change history),
@@ -98,7 +108,8 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
   sale keeps its invoice number; a voided import frees its invoice no. (the per-supplier unique rule
   only covers active imports). "Restore" undoes it, also with a reason.
 - One person edits an entry at a time (`EditLock`). The edit page takes the lock and renews it every
-  minute; Save or Cancel gives it back, and a closed tab lets it run out after 5 minutes. Anyone else
+  minute while it is used (it stops after 15 minutes without typing or clicks, so a forgotten tab does
+  not block others); Save or Cancel gives it back, and a closed tab lets it run out after 5 minutes. Anyone else
   sees a "being edited" page that opens the form by itself when the entry is free. A save that comes
   after the lock was lost is refused, with the typed values kept in the form.
 - Imports: supplier is required, and an invoice no. may repeat across suppliers but not within one

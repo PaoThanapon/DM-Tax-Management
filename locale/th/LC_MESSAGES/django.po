@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 04:35+0700\n"
+"POT-Creation-Date: 2026-12-20 04:43+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -812,6 +812,9 @@ msgstr "ยังไม่ได้บันทึก: ตอนนี้มี�
 msgid "Not saved: someone else saved this entry after you opened the form. Your changes are still in the form; open the entry again to see theirs."
 msgstr "ยังไม่ได้บันทึก: มีคนอื่นบันทึกรายการนี้หลังจากที่คุณเปิดฟอร์ม ข้อมูลที่คุณกรอกยังอยู่ในฟอร์ม ให้เปิดรายการใหม่เพื่อดูสิ่งที่เขาแก้ก่อน"
 
+msgid "This form was already saved, so it was not saved again."
+msgstr "ฟอร์มนี้บันทึกไปแล้ว จึงไม่บันทึกซ้ำ"
+
 msgid "Please give a reason."
 msgstr "กรุณากรอกเหตุผล"
 
@@ -845,6 +848,9 @@ msgstr "เพิ่มชื่อไม่สำเร็จ กรุณา�
 
 msgid "Someone else took over this entry; your changes cannot be saved. Copy them, then reload the page."
 msgstr "มีคนอื่นเข้ามาแก้ไขรายการนี้แทนแล้ว จึงบันทึกไม่ได้ คัดลอกสิ่งที่แก้ไว้ แล้วโหลดหน้าใหม่"
+
+msgid "No typing or clicks for 15 minutes, so this entry is now free for others to edit. Saving still works if nobody else has saved it meanwhile."
+msgstr "ไม่มีการพิมพ์หรือคลิกมา 15 นาที รายการนี้จึงเปิดให้คนอื่นแก้ได้แล้ว คุณยังกดบันทึกได้ ถ้าระหว่างนี้ยังไม่มีใครบันทึกรายการนี้"
 
 #, python-format
 msgid "Customs rate in force from %(date)s (Settings). You can change it."

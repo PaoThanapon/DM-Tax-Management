@@ -217,6 +217,11 @@ class Entry(models.Model):
     # Void instead of delete: the entry stays (and a sale keeps its invoice no.) but no report counts it.
     voided_at = models.DateTimeField(_("voided at"), null=True, blank=True, editable=False)
     void_reason = models.TextField(_("void reason"), blank=True, editable=False)
+    # Optimistic lock: +1 on every saved edit, void and restore. A save names the version its form
+    # was opened at and is refused if the row has moved on, so a stale form cannot undo a newer change.
+    version = models.PositiveIntegerField(default=0, editable=False)
+    # One random id per "new entry" form: the same form sent twice (double click, resend) saves once.
+    form_token = models.UUIDField(null=True, blank=True, unique=True, editable=False)
 
     class Meta:
         abstract = True
@@ -353,13 +358,16 @@ class SaleEntry(Entry):
         return f"{self.invoice_no} ({self.date})"
 
     def save(self, *args, **kwargs):
-        if self.pk is None:
+        if self.pk is not None:
+            return super().save(*args, **kwargs)
+        # max + 1 and the insert in one transaction: with SQLite's IMMEDIATE mode (settings) the
+        # transaction takes the write lock at its start, so two sales saved at once queue here
+        # instead of both reading the same max. On PostgreSQL use a sequence or SELECT ... FOR UPDATE.
+        with transaction.atomic():
             if self.invoice_seq is None:
-                # max + 1 relies on SQLite's single writer; the unique column rejects a
-                # duplicate if two saves ever race. Use a sequence table with a lock on a busier DB.
                 self.invoice_seq = (SaleEntry.objects.aggregate(m=Max("invoice_seq"))["m"] or 0) + 1
             self.invoice_no = sale_invoice_no(self.invoice_seq)
-        super().save(*args, **kwargs)
+            super().save(*args, **kwargs)
 
     @property
     def is_export(self):
@@ -450,7 +458,7 @@ class EntryChange(models.Model):
     @staticmethod
     def diff(old, new):
         """Fields whose value differs between two versions of the same entry."""
-        skip = {"id", "created_at", "voided_at", "void_reason"}  # void / restore log their own row
+        skip = {"id", "created_at", "voided_at", "void_reason", "version", "form_token"}  # void / restore log their own row
         rows = []
         for f in new._meta.concrete_fields:
             if f.name in skip:
