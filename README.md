@@ -30,7 +30,7 @@ Open http://127.0.0.1:8000
 | Yearly summary (12 months + total) + CSV | `/summary/year/` |
 | Imports (list / new; filter by month or a date range, search invoice no.) | `/imports/` |
 | Sales & exports (list / new; same filters) | `/sales/` |
-| Settings: products, duty %, VAT %, customs exchange rates, suppliers, customers | `/admin/` |
+| Settings: products, duty %, VAT %, customs exchange rates, suppliers, customers, users (no groups or per-user permissions yet) | `/admin/` |
 
 ## How the tax is calculated
 

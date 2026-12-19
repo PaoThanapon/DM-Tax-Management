@@ -313,6 +313,27 @@ class AdminLanguageSwitchTests(TestCase):
         r = self.client.post("/i18n/setlang/", {"language": "en", "next": "/admin/"}, follow=True)
         self.assertContains(r, "Back to the app")
 
+    def test_settings_forms_have_no_save_and_continue_and_no_groups(self):
+        from django.contrib.auth.models import User
+        admin_user = User.objects.create_superuser("a", password="a")
+        self.client.force_login(admin_user)
+        self.client.cookies["django_language"] = "en"
+        p = Product.objects.create(sku="A", name="A")
+        for url in ["/admin/tax/product/add/", f"/admin/tax/product/{p.pk}/change/", "/admin/tax/vatrate/add/",
+                    "/admin/tax/exchangerate/add/", "/admin/tax/supplier/add/", "/admin/tax/customer/add/",
+                    f"/admin/auth/user/{admin_user.pk}/change/"]:
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            self.assertNotContains(r, 'name="_continue"', msg_prefix=url)
+            self.assertContains(r, 'name="_save"', msg_prefix=url)
+        r = self.client.get(f"/admin/auth/user/{admin_user.pk}/change/")
+        self.assertNotContains(r, 'name="groups"')
+        self.assertNotContains(r, 'name="user_permissions"')
+        self.assertNotContains(self.client.get("/admin/"), "/admin/auth/group/")
+        self.assertEqual(self.client.get("/admin/auth/group/").status_code, 404)
+        r = self.client.post("/admin/auth/user/add/", {"username": "clerk", "password1": "S3cure-pass-91", "password2": "S3cure-pass-91", "usable_password": "true"})
+        self.assertTrue(User.objects.filter(username="clerk").exists())  # adding a user still works
+
     def test_login_page_has_language_switch(self):
         self.assertContains(self.client.get("/admin/login/"), 'name="language" value="th"')
 

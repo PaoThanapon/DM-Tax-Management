@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 03:51+0700\n"
+"POT-Creation-Date: 2026-12-20 03:57+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -19,6 +19,15 @@ msgstr ""
 
 msgid "Tax Management – Settings"
 msgstr "Tax Management – Settings"
+
+msgid "Personal info"
+msgstr ""
+
+msgid "Permissions"
+msgstr ""
+
+msgid "Important dates"
+msgstr ""
 
 msgid "Import duty history (to change the rate, add a row with the date it takes effect)"
 msgstr "Duty rate history (เปลี่ยนอัตรา = เพิ่มแถวใหม่พร้อมวันที่เริ่มมีผล)"

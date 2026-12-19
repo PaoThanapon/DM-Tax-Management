@@ -1,6 +1,8 @@
 from django import forms
 from django.utils import timezone
 from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import Group, User
 from django.utils.translation import gettext_lazy as _, gettext_noop
 
 from .models import Customer, DutyRate, EntryChange, ExchangeRate, ImportEntry, Product, SaleEntry, Supplier, VatRate
@@ -8,6 +10,30 @@ from .models import Customer, DutyRate, EntryChange, ExchangeRate, ImportEntry, 
 admin.site.site_header = _("Tax Management – Settings")
 admin.site.site_title = "Tax"
 admin.site.site_url = None  # replaced by the "Back to the app" link in templates/admin/base_site.html
+
+
+class SettingsAdmin(admin.ModelAdmin):
+    """Every Settings form: Save and Save and add another; no "Save and continue editing"."""
+
+    def render_change_form(self, request, context, *args, **kwargs):
+        context["show_save_and_continue"] = False
+        return super().render_change_form(request, context, *args, **kwargs)
+
+
+# Groups and per-user permissions are not used yet (no roles in the app): hide them until they are.
+admin.site.unregister(Group)
+admin.site.unregister(User)
+
+
+@admin.register(User)
+class SettingsUserAdmin(SettingsAdmin, UserAdmin):
+    list_filter = ["is_staff", "is_superuser", "is_active"]
+    fieldsets = [
+        (None, {"fields": ["username", "password"]}),
+        (_("Personal info"), {"fields": ["first_name", "last_name", "email"]}),
+        (_("Permissions"), {"fields": ["is_active", "is_staff", "is_superuser"]}),
+        (_("Important dates"), {"fields": ["last_login", "date_joined"]}),
+    ]
 
 
 class RateForm(forms.ModelForm):
@@ -28,7 +54,7 @@ class DutyRateInline(admin.TabularInline):
 
 
 @admin.register(Product)
-class ProductAdmin(admin.ModelAdmin):
+class ProductAdmin(SettingsAdmin):
     list_display = ["sku", "name", "current_duty_rate"]
     search_fields = ["sku", "name"]
     inlines = [DutyRateInline]
@@ -40,19 +66,19 @@ class ProductAdmin(admin.ModelAdmin):
 
 
 @admin.register(VatRate)
-class VatRateAdmin(admin.ModelAdmin):
+class VatRateAdmin(SettingsAdmin):
     form = RateForm
     list_display = ["rate", "effective_from"]
 
 
 @admin.register(ExchangeRate)
-class ExchangeRateAdmin(admin.ModelAdmin):
+class ExchangeRateAdmin(SettingsAdmin):
     list_display = ["currency", "effective_from", "import_rate", "export_rate"]
     list_filter = ["currency"]
     date_hierarchy = "effective_from"
 
 
-class ReadOnlyAdmin(admin.ModelAdmin):
+class ReadOnlyAdmin(SettingsAdmin):
     """Entries are viewed here but created and edited in the app, where every edit
     needs a reason and is written to the change history."""
 
@@ -67,7 +93,7 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 
 
 @admin.register(Supplier, Customer)
-class PartyAdmin(admin.ModelAdmin):
+class PartyAdmin(SettingsAdmin):
     """A supplier or customer that is used by an entry cannot be deleted (PROTECT); rename it instead."""
     list_display = ["name"]
     search_fields = ["name"]
