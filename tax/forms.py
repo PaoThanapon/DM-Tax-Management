@@ -9,6 +9,17 @@ from .models import ImportDetail, ImportHead, SaleDetail, SaleHead
 
 
 class EntryForm(forms.ModelForm):
+    def _update_errors(self, errors):
+        """Model checks run on the instance, where a field that failed here still has its default:
+        drop their message for that field, so "abc" shows one error, not a second, misleading one."""
+        if hasattr(errors, "error_dict"):
+            for name in list(errors.error_dict):
+                if name in self.errors:
+                    del errors.error_dict[name]
+            if not errors.error_dict:
+                return
+        super()._update_errors(errors)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
@@ -123,6 +134,27 @@ class LineFormSet(forms.BaseInlineFormSet):
         "too_few_forms": _("Add at least one product."),
         "too_many_forms": _("At most %(num)d products per invoice."),
     }
+
+    def full_clean(self):
+        super().full_clean()
+        if self.is_bound and not self.management_form.is_valid():
+            # Django reports this and then replaces it with "too few"; say what really happened.
+            self._non_form_errors = self.error_class(
+                [_("The product rows were not sent. Please reload the page.")], error_class="nonform",
+                renderer=self.renderer)
+
+    def clean(self):
+        """The rows must be this invoice's saved lines, each once, plus new rows: a row sent with
+        an unknown id, or a saved line left out, would save totals that no longer match the lines."""
+        super().clean()
+        if any(self.errors):
+            return
+        initial = self.forms[:self.initial_form_count()]
+        sent = [f.instance.pk for f in initial]
+        saved = list(self.instance.lines.values_list("pk", flat=True)) if self.instance.pk else []
+        if None in sent or len(sent) != len(set(sent)) or sorted(sent) != sorted(saved):
+            raise forms.ValidationError(
+                _("The products of this invoice changed meanwhile. Reload the page and try again."))
 
     def lines(self):
         """The lines to keep, in the order shown: not removed, and not a blank row."""

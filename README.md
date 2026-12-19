@@ -85,7 +85,9 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
   A rate change is a new row; old rows stay.
 - A new entry looks up the rates **in force on its own date** and stores them with the computed
   THB amounts. Later saves keep the stored rates and only recompute the amounts, unless the date
-  is corrected (every line looks its duty up again) or a line's product is changed (that line). So no
+  is corrected (every line looks its duty up again) or a line's product is changed (that line).
+  A line added on an edit, or changed to a product the invoice already has, takes the rate of that
+  product's saved line, so one product never has two duty rates on the same invoice. So no
   change in Settings (a new row, a backdated row or an edited row) ever alters a saved entry,
   not even when that entry is edited for another reason.
 - Entries are edited in the app (`/imports/<id>/edit/`); each edit needs a reason and is stored in
@@ -129,8 +131,9 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
   - Known limits: the edit lock belongs to a browser, not a tab (no login yet), and opening the edit
     page (a GET) takes it. Preview and Save look rates up separately, so a rate changed in Settings
     in between shows up only after saving. A file uploaded by a save that then fails stays in `media/`.
-- Migrations can be reversed only back to 0014: 0014 turns typed supplier/customer names into rows
-  and has no way back.
+- Migrations cannot be reversed past 0018 (head/detail) once the database has entries: an invoice
+  with several products has no single-product form to go back to. (0014, typed supplier/customer
+  names into rows, has no way back either.) Back up `db.sqlite3` before migrating.
 - Entries are voided, never deleted: "Void entry" asks for a reason (logged in the change history),
   keeps the entry visible but crossed out, and leaves it out of every total, summary and CSV. A voided
   sale keeps its invoice number; a voided import frees its invoice no. (the per-supplier unique rule

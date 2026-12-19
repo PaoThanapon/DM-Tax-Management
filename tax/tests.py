@@ -86,9 +86,9 @@ class EntryClient(Client):
     ({"product": .., "fob": ..}). This turns those fields into the form's first line (formset fields);
     on an edit the line is the entry's saved one. Posts that already carry lines go as they are."""
 
-    def post(self, path, data=None, *args, **kwargs):
+    def post(self, path, data=None, *args, raw=False, **kwargs):
         m = re.fullmatch(r"/(imports|sales)/(?:new|(\d+)/edit)/", path)
-        if m and data and "lines-TOTAL_FORMS" not in data:
+        if m and data and "lines-TOTAL_FORMS" not in data and not raw:
             kind = "import" if m[1] == "imports" else "sale"
             data, head = dict(data), m[2]
             first = ImportDetail if kind == "import" else SaleDetail
@@ -1508,6 +1508,71 @@ class MultiProductTests(TestCase):
         self.assertEqual(e.lines.count(), 1)
         self.assertEqual((e.cif, e.duty), (71000, 7100))  # all freight and insurance now on the one product
         self.assertIn(("Line 2 · product", "HOD – Hoodie", "–"), EntryChange.objects.first().rows)
+
+    def _two_line_import(self):
+        e = make_import(date=datetime.date(2026, 12, 1), invoice_no="INV-M", supplier=sup("S"), freight=100,
+                        lines=[ImportDetail(product=self.album, fob=1000), ImportDetail(product=self.hoodie, fob=1000)])
+        return e, list(e.lines.all())
+
+    def test_edit_must_send_every_saved_line(self):
+        e, (a, b) = self._two_line_import()
+        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
+        base = {**self.head, "version": version, "reason": "x", "save": ""}
+        forged = [
+            self.lines((self.album.pk, "1", "10")),  # saved lines left out
+            self.lines({"id": a.pk, "product": self.album.pk, "quantity": "1", "fob": "10"}, initial=1),  # one left out
+            self.lines({"id": a.pk, "product": self.album.pk, "quantity": "1", "fob": "10"},
+                       {"id": a.pk, "product": self.album.pk, "quantity": "1", "fob": "10"}, initial=2),  # one twice
+        ]
+        other = make_import(date=datetime.date(2026, 12, 1), invoice_no="INV-O", supplier=sup("S"), product=self.album, fob=5)
+        forged.append(self.lines({"id": a.pk, "product": self.album.pk, "quantity": "1", "fob": "1000"},
+                                 {"id": b.pk, "product": self.hoodie.pk, "quantity": "1", "fob": "1000"},
+                                 {"id": other.lines.get().pk, "product": self.album.pk, "quantity": "1", "fob": "7"},
+                                 initial=3))  # a line of another invoice
+        for data in forged:
+            r = self.client.post(f"/imports/{e.pk}/edit/", {**base, **data})
+            self.assertContains(r, "The products of this invoice changed meanwhile.")
+        self.assertEqual(sorted(e.lines.values_list("pk", flat=True)), [a.pk, b.pk])
+        self.assertEqual(other.lines.count(), 1)
+        self.assertFalse(EntryChange.objects.exists())
+
+    def test_missing_management_form_says_so(self):
+        r = self.client.post("/imports/new/", {**self.head, "save": "", "lines-0-product": self.album.pk,
+                                               "lines-0-quantity": "1", "lines-0-fob": "1000"}, raw=True)
+        self.assertContains(r, "The product rows were not sent.")
+        self.assertNotContains(r, "Add at least one product.")
+
+    def test_bad_hidden_field_error_is_shown(self):
+        e, (a, b) = self._two_line_import()
+        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
+        r = self.client.post(f"/imports/{e.pk}/edit/", {**self.head, "version": version, "reason": "x", "save": "",
+                             **self.lines({"id": a.pk, "head": "999", "product": self.album.pk, "quantity": "1", "fob": "5"},
+                                          {"id": b.pk, "product": self.hoodie.pk, "quantity": "1", "fob": "1000"}, initial=2)})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('text-danger', r.content.decode().split('id="line-template"')[0])
+
+    def test_added_line_of_a_product_on_the_invoice_keeps_its_rate(self):
+        e, (a, b) = self._two_line_import()
+        DutyRate.objects.create(product=self.album, rate=15, effective_from=datetime.date(2026, 11, 1))
+        Product.objects.create(sku="NEW", name="New")
+        new = Product.objects.get(sku="NEW")
+        DutyRate.objects.create(product=new, rate=20, effective_from=datetime.date(2000, 1, 1))
+        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
+        self.client.post(f"/imports/{e.pk}/edit/", {**self.head, "version": version, "reason": "more", "save": "",
+                         **self.lines({"id": a.pk, "product": self.album.pk, "quantity": "1", "fob": "1000"},
+                                      {"id": b.pk, "product": self.hoodie.pk, "quantity": "1", "fob": "1000"},
+                                      (self.album.pk, "1", "500"), (new.pk, "1", "500"), initial=2)})
+        rates = [l.duty_rate for l in e.lines.all()]
+        self.assertEqual(rates, [10, 30, 10, 20])  # ALB again: 10 like its saved line; a new product: its rate today
+
+    def test_bad_exchange_rate_shows_one_error(self):
+        r = self.client.post("/imports/new/", {**self.head, "currency": "KRW", "exchange_rate": "abc",
+                                               **self.lines((self.album.pk, "1", "1000")), "save": ""})
+        self.assertEqual(r.context["form"].errors["exchange_rate"], ["Enter a number."])
+
+    def test_no_lock_for_a_missing_entry(self):
+        self.assertEqual(self.client.post("/imports/99999/lock/").status_code, 404)
+        self.assertFalse(EditLock.objects.exists())
 
     def test_removing_every_line_is_refused(self):
         e = make_import(date=datetime.date(2026, 12, 1), invoice_no="INV-M", supplier=sup("S"), product=self.album, fob=1000)

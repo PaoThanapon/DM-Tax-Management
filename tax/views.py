@@ -148,6 +148,7 @@ def entry_void(request, kind, pk, restore=False):
 @require_POST
 def entry_lock(request, kind, pk):
     """The open edit page renews its lock every minute; 409 tells it the lock was lost."""
+    get_object_or_404(KINDS[kind][0], pk=pk, voided_at=None)  # no lock rows for entries that are gone
     other = EditLock.take(kind, pk, editor_id(request))
     return JsonResponse({"ok": not other}, status=409 if other else 200)
 

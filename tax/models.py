@@ -265,10 +265,16 @@ class Entry(models.Model):
         relook = self.rates_need_lookup()
         if relook:
             self.vat_rate = VatRate.on(self.date)
+        # On an edit that keeps the date, a product already on the invoice keeps the rate its saved
+        # line has, so one product never carries two duty rates on the same invoice.
+        kept = {} if relook else {l.product_id: l for l in lines if not l.rates_need_lookup()}
         for i, line in enumerate(lines):
             try:
                 if relook or line.rates_need_lookup():
-                    line.lookup_rates(self.date)
+                    if line.product_id in kept:
+                        line.copy_rates(kept[line.product_id])
+                    else:
+                        line.lookup_rates(self.date)
                 amount = getattr(line, line.AMOUNT_FIELD)
                 if amount and self.exchange_rate and to_thb(amount, self.exchange_rate) < Decimal("0.01"):
                     raise ValidationError({line.AMOUNT_FIELD: _("This is less than 0.01 THB after conversion.")})
@@ -310,6 +316,9 @@ class Detail(models.Model):
         return self._state.adding or self.product_id != getattr(self, "_saved_product", None)
 
     def lookup_rates(self, date):
+        pass
+
+    def copy_rates(self, other):
         pass
 
     def save(self, *args, **kwargs):
@@ -396,6 +405,9 @@ class ImportDetail(Detail):
     def lookup_rates(self, date):
         if self.product_id:
             self.duty_rate = DutyRate.on(self.product_id, date)
+
+    def copy_rates(self, other):
+        self.duty_rate = other.duty_rate
 
 
 class SaleHead(Entry):

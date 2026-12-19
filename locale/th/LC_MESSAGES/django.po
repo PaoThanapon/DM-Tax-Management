@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 06:03+0700\n"
+"POT-Creation-Date: 2026-12-20 06:31+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -77,6 +77,33 @@ msgstr "กลุ่มผู้ใช้ (Groups)"
 msgid "Tax"
 msgstr "ภาษี (Tax)"
 
+msgid "- Select an option -"
+msgstr "- เลือก -"
+
+#, python-format
+msgid "File extension “%(extension)s” is not allowed. Allowed extensions are: %(allowed_extensions)s."
+msgstr "ไม่รับไฟล์นามสกุล “%(extension)s” · รับเฉพาะ: %(allowed_extensions)s"
+
+#, python-format
+msgid "Ensure this value has at most %(limit_value)d character (it has %(show_value)d)."
+msgid_plural "Ensure this value has at most %(limit_value)d characters (it has %(show_value)d)."
+msgstr[0] "ยาวได้ไม่เกิน %(limit_value)d ตัวอักษร (ตอนนี้ %(show_value)d)"
+
+#, python-format
+msgid "Ensure that there are no more than %(max)s digit in total."
+msgid_plural "Ensure that there are no more than %(max)s digits in total."
+msgstr[0] "ตัวเลขรวมได้ไม่เกิน %(max)s หลัก"
+
+#, python-format
+msgid "Ensure that there are no more than %(max)s decimal place."
+msgid_plural "Ensure that there are no more than %(max)s decimal places."
+msgstr[0] "ทศนิยมได้ไม่เกิน %(max)s ตำแหน่ง"
+
+#, python-format
+msgid "Ensure that there are no more than %(max)s digit before the decimal point."
+msgid_plural "Ensure that there are no more than %(max)s digits before the decimal point."
+msgstr[0] "หน้าจุดทศนิยมได้ไม่เกิน %(max)s หลัก"
+
 msgid "Reason for this change"
 msgstr "เหตุผลที่แก้ไข (Reason)"
 
@@ -89,6 +116,12 @@ msgstr "กรุณาใส่สินค้าอย่างน้อย 1 
 #, python-format
 msgid "At most %(num)d products per invoice."
 msgstr "ใส่สินค้าได้ไม่เกิน %(num)d รายการต่อ invoice"
+
+msgid "The product rows were not sent. Please reload the page."
+msgstr "ไม่ได้รับรายการสินค้าจากฟอร์ม กรุณาโหลดหน้าใหม่"
+
+msgid "The products of this invoice changed meanwhile. Reload the page and try again."
+msgstr "สินค้าใน invoice นี้ถูกเปลี่ยนระหว่างนั้น กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง"
 
 msgid "Percent, e.g. 7 = 7%"
 msgstr "เป็น % เช่น 7 = 7%"
@@ -259,7 +292,7 @@ msgid "CIF + duty + import VAT: cash paid out"
 msgstr "CIF + Duty + Import VAT = เงินที่จ่ายจริง"
 
 msgid "This supplier already has an import with this invoice no."
-msgstr "supplier รายนี้มีรายการนำเข้าที่ใช้เลข invoice นี้แล้ว"
+msgstr "Supplier นี้มีรายการนำเข้าที่ใช้เลข invoice นี้แล้ว"
 
 msgid "import"
 msgstr "รายการนำเข้า (Import)"
@@ -446,6 +479,7 @@ msgctxt "list header"
 msgid "Insurance"
 msgstr "ค่าประกัน"
 
+#, python-format
 msgctxt "list header"
 msgid "Duty %%"
 msgstr "อากร %%"
