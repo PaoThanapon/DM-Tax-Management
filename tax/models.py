@@ -2,7 +2,7 @@ import datetime
 import unicodedata
 from decimal import Decimal, InvalidOperation
 
-from django.core.exceptions import FieldDoesNotExist, ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, FieldDoesNotExist, ValidationError
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db import IntegrityError, transaction
@@ -92,11 +92,8 @@ class Party(models.Model):
         return self.name
 
     def clean(self):
-        # "Seoul  Music " is "Seoul Music", before the unique check; invisible characters (zero-width
-        # spaces, control codes) are dropped so two names that look the same are the same.
-        # Invisible ones first: dropping one can leave two spaces side by side to fold.
-        visible = "".join(ch for ch in self.name if unicodedata.category(ch)[0] != "C")
-        self.name = " ".join(visible.split())
+        # "Seoul  Music " is "Seoul Music", before the unique check, so names that look the same are the same.
+        self.name = visible_text(self.name)
         if not self.name:
             raise ValidationError({"name": _("Please type a name.")})
 
@@ -259,14 +256,24 @@ class ExchangeRate(models.Model):
         return f"{self.currency} {self.effective_from}"
 
 
+DASHES = str.maketrans({c: "-" for c in "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe63"})
+
+
+def visible_text(text):
+    """Typed text as it looks: full-width letters as plain ones (NFKC), dash look-alikes as "-",
+    invisible characters (zero-width spaces, soft hyphens, control codes) dropped, spaces folded.
+    Two values that look the same on screen then compare equal in the unique checks."""
+    text = unicodedata.normalize("NFKC", text or "").translate(DASHES)
+    return " ".join("".join(ch for ch in text if unicodedata.category(ch)[0] != "C").split())
+
+
 class Entry(models.Model):
     """Head of an invoice: fields shared by imports and sales. The products are its Detail lines.
 
-    When an entry is created, the rates in force on its date are looked up and stored with it (VAT
-    here, import duty on each line), together with the computed amounts. Later saves keep those
-    stored rates unless the date changes (all lines) or a line's product changes (that line), so no
-    change in Settings (a new row, even backdated, or an edited row) ever alters a saved entry, not
-    even when it is edited for another reason.
+    Every save (create, edit, restore) looks up the rates in force on the entry's date (VAT here,
+    import duty on each line) and stores them with the computed amounts. Settings cannot change or
+    delete a rate row that a saved entry falls under, nor start a row over saved entries (RateRow),
+    so for a saved entry the lookup gives the rates it already stores.
 
     Save an entry with its lines through save_with_lines(), which prices them and stores both."""
     date = models.DateField(_("date"))
@@ -298,6 +305,8 @@ class Entry(models.Model):
         return self.voided_at is not None
 
     def clean(self):
+        # "INV-1" with a zero-width space or in full-width letters is the same invoice no. as INV-1.
+        self.invoice_no = visible_text(self.invoice_no)
         if self.currency == Currency.THB and self.exchange_rate != 1:
             raise ValidationError({"exchange_rate": _("Exchange rate must be 1 for THB.")})
         if self.exchange_rate is not None and self.exchange_rate <= 0:
@@ -333,9 +342,11 @@ class Entry(models.Model):
         self.compute(lines)
 
     def save_with_lines(self, lines, removed=(), **save_kwargs):
-        """Price, then store the head, its lines and the removal of lines taken off, all or nothing."""
-        self.price(lines)
+        """Price, then store the head, its lines and the removal of lines taken off, all or nothing.
+        The rates are looked up inside the transaction, which holds SQLite's write lock (IMMEDIATE),
+        so no rate row can be added or changed between the lookup and the save."""
         with transaction.atomic():
+            self.price(lines)
             self.save(**save_kwargs)
             for line in removed:
                 line.delete()
@@ -391,7 +402,14 @@ class ImportHead(Entry):
     def validate_constraints(self, exclude=None):
         # voided_at is not on the form, and Django skips a constraint whose condition uses an excluded
         # field; it must still be checked, or a duplicate invoice no. would reach the database.
-        super().validate_constraints(exclude=set(exclude or ()) - {"voided_at"})
+        try:
+            super().validate_constraints(exclude=set(exclude or ()) - {"voided_at"})
+        except ValidationError as e:
+            # The constraint is on an expression (Lower), so Django files it under no field: show it
+            # under the invoice no. box, as an edit that hits the same constraint does.
+            if NON_FIELD_ERRORS in getattr(e, "error_dict", {}):
+                e.error_dict.setdefault("invoice_no", []).extend(e.error_dict.pop(NON_FIELD_ERRORS))
+            raise
 
     def __str__(self):
         return f"{self.invoice_no} ({self.date})"
@@ -488,7 +506,7 @@ class SaleHead(Entry):
     @property
     def effective_vat_rate(self):
         """vat_rate keeps the domestic VAT of that date; exports are zero-rated."""
-        return Decimal(0) if self.sale_type == self.SaleType.EXPORT else self.vat_rate
+        return Decimal("0.00") if self.sale_type == self.SaleType.EXPORT else self.vat_rate
 
     def compute(self, lines):
         if not self.is_export:

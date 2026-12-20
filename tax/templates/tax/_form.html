@@ -42,7 +42,7 @@
 {# Outside the entry form: a form cannot hold another one, and these buttons must never submit it. #}
 {% if original %}{% with unlock=kind|add:"_unlock" lock=kind|add:"_lock" %}
   {# Cancel gives the edit lock back; the page renews the lock every minute while it is open. #}
-  <form id="unlock-form" method="post" action="{% url unlock original.pk %}" data-lock-url="{% url lock original.pk %}">{% csrf_token %}</form>
+  <form id="unlock-form" method="post" action="{% url unlock original.pk %}" data-lock-url="{% url lock original.pk %}">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}"></form>
 {% endwith %}{% endif %}
   <dialog id="party-dialog" class="rounded border-0 shadow p-0" style="width:min(420px,92vw)">
     <div class="p-3">

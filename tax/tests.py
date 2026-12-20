@@ -37,6 +37,18 @@ class ImportTaxTests(SimpleTestCase):
         self.assertEqual(r.duty, D("10.01"))  # 10.005 -> 10.01
 
 
+class CsvSafetyTests(SimpleTestCase):
+    def test_formula_after_spaces_is_kept_as_text(self):
+        import io
+        from .reports import SafeCsvWriter
+        out = io.StringIO()
+        SafeCsvWriter(out).writerow(["=1+1", "  =1+1", "@a", "ok", D("-5")])
+        self.assertEqual(out.getvalue().strip(), "'=1+1,'  =1+1,'@a,ok,-5")
+
+    def test_export_vat_percent_has_two_decimals_like_domestic(self):
+        self.assertEqual(str(SaleHead(sale_type=SaleHead.SaleType.EXPORT, vat_rate=D("7.00")).effective_vat_rate), "0.00")
+
+
 class SaleTaxTests(SimpleTestCase):
     def test_domestic_sale_charges_vat(self):
         r = calculate_sale_tax(1_000, vat_rate=7, is_export=False)
@@ -1710,6 +1722,68 @@ class MultiProductTests(TestCase):
         r = self.client.post(f"/imports/{e.pk}/edit/", data)
         self.assertContains(r, "This entry was voided meanwhile")
         self.assertNotContains(r, "someone else saved this entry")
+
+    def test_invoice_no_that_only_looks_different_is_a_duplicate(self):
+        self.client.post("/imports/new/", {**self.head, "invoice_no": "INV-1",
+                                           **self.lines((self.album.pk, "1", "1000")), "save": ""})
+        for twin in ["INV-1\u200b", "\u200bINV-1", "INV-1\u00ad", "\uff29\uff2e\uff36-1", "INV\u20111", " inv-1 "]:
+            r = self.client.post("/imports/new/", {**self.head, "invoice_no": twin,
+                                                   **self.lines((self.album.pk, "1", "1000")), "save": ""})
+            self.assertTrue(errors(r).get("invoice_no"), repr(twin))
+        self.assertEqual(list(ImportHead.objects.values_list("invoice_no", flat=True)), ["INV-1"])
+
+    def test_rates_are_looked_up_inside_the_saving_transaction(self):
+        seen = []
+        real = ImportHead.price
+        def spy(entry, lines):
+            seen.append(connection.in_atomic_block)  # a rate row cannot change between lookup and save
+            return real(entry, lines)
+        e, _ = self._two_line_import()
+        ImportHead.objects.filter(pk=e.pk).update(voided_at=timezone.now())
+        with patch.object(ImportHead, "price", spy):
+            self.client.post(f"/imports/{e.pk}/restore/", {"reason": "back"})
+            self.client.post("/imports/new/", {**self.head, "invoice_no": "INV-T",
+                                               **self.lines((self.album.pk, "1", "1000")), "save": ""})
+        self.assertTrue(seen and all(seen[i] for i in (0, -1)), seen)  # restore, and the save of a new one
+        self.assertIsNone(ImportHead.objects.get(pk=e.pk).voided_at)
+
+    def test_invoice_no_taken_while_saving_is_a_form_error(self):
+        def take_it(*args):  # runs after the form was checked, just before saving
+            make_import(date=datetime.date(2026, 12, 1), invoice_no="race", supplier=sup("S"),
+                        lines=[ImportDetail(product=self.album, fob=1000)])
+            return False
+        with patch("tax.views._rates_changed", take_it):
+            r = self.client.post("/imports/new/", {**self.head, "invoice_no": "RACE",
+                                                   **self.lines((self.album.pk, "1", "1000")), "save": ""})
+        self.assertEqual(r.status_code, 200)  # not a 500
+        self.assertTrue(errors(r).get("invoice_no"))
+        self.assertEqual(ImportHead.objects.count(), 1)
+
+    def test_refused_amount_is_shown_as_typed(self):
+        for typed in ["12,34", "1,00", "1e3"]:
+            r = self.client.post("/imports/new/", {**self.head, "freight": typed,
+                                                   **self.lines((self.album.pk, "1", "1000")), "preview": ""})
+            self.assertTrue(has_error(r, "freight", "invalid"), typed)
+            self.assertContains(r, f'value="{typed}"')
+        r = self.client.post("/imports/new/", {**self.head, "freight": "1234.5",
+                                               **self.lines((self.album.pk, "1", "1000")), "preview": ""})
+        self.assertContains(r, 'value="1,234.5"')  # a valid number still gets its commas
+
+    def test_stale_edit_page_does_not_hold_the_lock(self):
+        e, (a, b) = self._two_line_import()
+        browser_b, browser_a = Client(), Client()
+        old = browser_b.get(f"/imports/{e.pk}/edit/").context["version"]
+        browser_b.post(f"/imports/{e.pk}/unlock/")  # B cancels
+        new = browser_a.get(f"/imports/{e.pk}/edit/").context["version"]
+        form = {**self.head, "reason": "x", "save": "",
+                **self.lines({"id": a.pk, "product": self.album.pk, "quantity": "1", "fob": "2000"},
+                             {"id": b.pk, "product": self.hoodie.pk, "quantity": "1", "fob": "1000"}, initial=2)}
+        self.assertEqual(browser_a.post(f"/imports/{e.pk}/edit/", {**form, "version": new}).status_code, 302)
+        r = browser_b.post(f"/imports/{e.pk}/edit/", {**form, "version": old})  # B's stale page saves
+        self.assertContains(r, "someone else saved this entry")
+        self.assertEqual(browser_b.post(f"/imports/{e.pk}/lock/", {"version": old}).status_code, 409)
+        self.assertFalse(EditLock.objects.exists())
+        self.assertEqual(browser_a.get(f"/imports/{e.pk}/edit/").status_code, 200)  # A is not locked out
 
     def test_no_lock_for_a_missing_entry(self):
         self.assertEqual(self.client.post("/imports/99999/lock/").status_code, 404)

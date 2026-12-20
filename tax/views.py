@@ -96,12 +96,22 @@ def entry_edit(request, kind, pk):
         return redirect(f"{kind}_detail", pk=pk)
     if "preview" in request.POST:  # a preview saves nothing, so it needs no lock
         return _entry_form(request, kind, entry)
+    if request.method == "POST" and request.POST.get("version") != str(entry.version):
+        # Opened before a newer save: it can never save, so it must not keep others out either.
+        EditLock.release(kind, pk, editor_id(request))
+        return _entry_form(request, kind, entry)  # refused there with the "someone else saved" message
     other = EditLock.take(kind, pk, editor_id(request))
     if other and request.method == "GET":
         return render(request, "tax/locked.html", {"e": entry, "kind": kind, "lock": other}, status=423)
     if other:  # the page was left open past the lock's time and someone else took the entry
         messages.error(request, _("Not saved: someone else is editing this entry now. Your changes are still in the form; save again when they are done."))
     return _entry_form(request, kind, entry, blocked=bool(other))
+
+
+def _price_error(e, form, line_forms):
+    """Show a pricing error on the line it is about, or on the form."""
+    line = getattr(e, "line", None)
+    (line_forms[line] if line is not None else form).add_error(None, e)
 
 
 def _vat_used(entry):
@@ -160,18 +170,6 @@ def entry_void(request, kind, pk, restore=False):
         messages.error(request, _("Someone else is editing this entry now. Try again when they are done."))
         return redirect(f"{kind}_detail", pk=pk)
     repriced = []
-    if restore:
-        # While voided, the invoice did not hold its rate rows, so Settings may have changed them:
-        # back in the totals it is priced with the rates in force on its date, and any change is logged.
-        before, old_lines = copy.deepcopy(entry), entry.line_list()
-        lines = [copy.deepcopy(line) for line in old_lines]
-        try:
-            entry.price(lines)
-        except ValidationError as e:
-            EditLock.release(kind, pk, me)
-            messages.error(request, _("Cannot restore: %(why)s") % {"why": " ".join(e.messages)})
-            return redirect(f"{kind}_detail", pk=pk)
-        repriced = EntryChange.diff(before, entry) + EntryChange.diff_lines(old_lines, lines)
     try:
         with transaction.atomic():
             # Only from the state checked above, so a double click logs one change, not two.
@@ -180,6 +178,14 @@ def entry_void(request, kind, pk, restore=False):
                 version=F("version") + 1)  # an edit form opened before this can no longer save
             if not done:
                 return redirect(f"{kind}_detail", pk=pk)
+            if restore:
+                # While voided, the invoice did not hold its rate rows, so Settings may have changed them:
+                # back in the totals it is priced with the rates in force on its date, and any change is
+                # logged. Inside this transaction (the write lock), so no rate row changes meanwhile.
+                before, old_lines = copy.deepcopy(entry), entry.line_list()
+                lines = [copy.deepcopy(line) for line in old_lines]
+                entry.price(lines)
+                repriced = EntryChange.diff(before, entry) + EntryChange.diff_lines(old_lines, lines)
             if repriced:
                 entry.voided_at, entry.void_reason, entry.version = None, "", entry.version + 1
                 entry.save_with_lines(lines, update_fields=[
@@ -190,6 +196,8 @@ def entry_void(request, kind, pk, restore=False):
             messages.warning(request, _("Restored. A rate in Settings changed while it was voided, so it was recalculated with the rates in force on its date; the change history lists every value that changed."))
         else:
             messages.success(request, _("Restored.") if restore else _("Voided. It no longer counts in any total or report."))
+    except ValidationError as e:  # no rate in force on its date any more: nothing was changed
+        messages.error(request, _("Cannot restore: %(why)s") % {"why": " ".join(e.messages)})
     except IntegrityError:  # restoring an import whose invoice no. a newer import of the supplier now uses
         messages.error(request, _("Cannot restore: this supplier already has another import with this invoice no. Void or change that one first."))
     finally:
@@ -203,6 +211,9 @@ def entry_lock(request, kind, pk):
     entry = get_object_or_404(KINDS[kind][0], pk=pk)
     if entry.is_voided:  # no lock rows for voided entries; the open page says it can no longer save
         return JsonResponse({"ok": False, "voided": True}, status=409)
+    if request.POST.get("version") not in (None, str(entry.version)):  # saved by someone else meanwhile
+        EditLock.release(kind, pk, editor_id(request))
+        return JsonResponse({"ok": False}, status=409)
     other = EditLock.take(kind, pk, editor_id(request))
     return JsonResponse({"ok": not other}, status=409 if other else 200)
 
@@ -246,8 +257,7 @@ def _entry_form(request, kind, original, blocked=False, error=None):
         try:
             entry.price(lines)  # rates for the entry's date / each product + every amount
         except ValidationError as e:
-            line = getattr(e, "line", None)
-            (line_forms[line] if line is not None else form).add_error(None, e)
+            _price_error(e, form, line_forms)
             valid = False
     rates_changed = False
     if valid and "save" in request.POST and _rates_changed(request.POST.get("preview_rates"), entry, lines):
@@ -262,8 +272,14 @@ def _entry_form(request, kind, original, blocked=False, error=None):
             except IntegrityError:
                 if token and model.objects.filter(form_token=token).exists():  # the same form, sent twice at once
                     return _saved_once(request, kind, token)
-                raise
-            return redirect(f"{kind}_detail", pk=entry.pk)
+                if kind != "import":
+                    raise
+                # Another import of this supplier took the invoice no. after this form was checked.
+                form.add_error("invoice_no", model._meta.constraints[0].violation_error_message)
+            except ValidationError as e:  # a rate row changed after the check above (priced again on save)
+                _price_error(e, form, line_forms)
+            else:
+                return redirect(f"{kind}_detail", pk=entry.pk)
         else:
             line_changes = EntryChange.diff_lines(original.line_list(), lines)
             if not (EntryChange.diff(original, entry) or line_changes):
@@ -291,6 +307,8 @@ def _entry_form(request, kind, original, blocked=False, error=None):
                     raise
                 # Another import of this supplier took the invoice no. after this form was checked.
                 form.add_error("invoice_no", model._meta.constraints[0].violation_error_message)
+            except ValidationError as e:  # a rate row changed after the check above (priced again on save)
+                _price_error(e, form, line_forms)
             else:
                 if not claimed:
                     messages.error(request, STALE_MSG)

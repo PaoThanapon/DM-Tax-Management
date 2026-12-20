@@ -34,10 +34,15 @@ class MoneyInput(forms.TextInput):
         super().__init__(attrs={"inputmode": "numeric" if whole else "decimal", "data-money": "whole" if whole else ""})
 
     def format_value(self, value):
+        if isinstance(value, str):  # typed text: commas added only to a valid number, never re-read
+            text = value.strip().translate(THAI_DIGITS)
+            if not PLAIN_NUMBER.fullmatch(text):
+                return super().format_value(value)  # blank, or refused text shown as typed ("12,34")
+            value = text.replace(",", "")
         try:
-            return f"{Decimal(str(value).replace(',', '')):,}"
+            return f"{Decimal(str(value)):,}"
         except InvalidOperation:
-            return super().format_value(value)  # blank, or the invalid text the user typed
+            return super().format_value(value)
 
 
 THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")

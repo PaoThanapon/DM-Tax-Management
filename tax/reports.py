@@ -10,13 +10,13 @@ from .models import ImportHead, SaleHead
 
 class SafeCsvWriter:
     """csv.writer that keeps Excel from running typed text as a formula (CSV injection):
-    text starting with = + - @ (or a tab / CR) gets a leading apostrophe. Numbers are untouched."""
+    text starting with = + - @ (or a tab / CR), after any spaces, gets a leading apostrophe. Numbers are untouched."""
 
     def __init__(self, out):
         self.writer = csv.writer(out)
 
     def writerow(self, row):
-        self.writer.writerow(["'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+        self.writer.writerow(["'" + v if isinstance(v, str) and v.lstrip(" ")[:1] in ("=", "+", "-", "@", "\t", "\r") else v
                               for v in row])
 
 
