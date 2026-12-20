@@ -6,6 +6,7 @@ from unittest.mock import patch
 from decimal import Decimal as D
 
 from django.db import connection
+from django.db.models import F
 from django.utils import timezone
 from django.test import Client, SimpleTestCase, TestCase, TransactionTestCase, override_settings
 
@@ -1242,9 +1243,12 @@ class BugSweepTests(TestCase):
         }
 
     def test_money_takes_only_plain_numbers(self):
-        for text in ["1e3", "1_000", "-5", "1.2.3", "0x10"]:
+        for text in ["1e3", "1_000", "1.2.3", "0x10", "--5"]:
             r = self.client.post("/imports/new/", {**self.form, "fob": text, "preview": ""})
             self.assertTrue(has_error(r, "fob", "invalid"), text)
+        r = self.client.post("/imports/new/", {**self.form, "fob": "-5", "freight": "-1,000", "preview": ""})
+        self.assertTrue(has_error(r, "fob", "min_value"))  # says it must be more, not "enter a number"
+        self.assertTrue(has_error(r, "freight", "min_value"))
         r = self.client.post("/imports/new/", {**self.form, "fob": "๑๐๐,๐๐๐", "quantity": "๑,๒๐๐", "save": ""})
         e = ImportHead.objects.get()
         self.assertEqual((line(e).fob, line(e).quantity), (100000, 1200))
@@ -1695,6 +1699,17 @@ class MultiProductTests(TestCase):
         r = self.client.post("/suppliers/new/", {"name": "A \u200b B"})
         self.assertEqual((r.status_code, r.json()["existed"]), (200, True))
         self.assertEqual(Supplier.objects.filter(name="A B").count(), 1)
+
+    def test_voided_meanwhile_shows_one_message(self):
+        e, (a, b) = self._two_line_import()
+        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
+        ImportHead.objects.filter(pk=e.pk).update(voided_at=timezone.now(), version=F("version") + 1)
+        data = {**self.head, "version": version, "reason": "x", "save": "",
+                **self.lines({"id": a.pk, "product": self.album.pk, "quantity": "1", "fob": "1000"},
+                             {"id": b.pk, "product": self.hoodie.pk, "quantity": "1", "fob": "1000"}, initial=2)}
+        r = self.client.post(f"/imports/{e.pk}/edit/", data)
+        self.assertContains(r, "This entry was voided meanwhile")
+        self.assertNotContains(r, "someone else saved this entry")
 
     def test_no_lock_for_a_missing_entry(self):
         self.assertEqual(self.client.post("/imports/99999/lock/").status_code, 404)

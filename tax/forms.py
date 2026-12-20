@@ -41,7 +41,8 @@ class MoneyInput(forms.TextInput):
 
 
 THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
-PLAIN_NUMBER = re.compile(r"(\d{1,3}(,\d{3})+|\d+)(\.\d*)?|\.\d+")  # commas only as thousands separators
+# Commas only as thousands separators. A minus sign parses, so "-5" gets the "at least 0" message.
+PLAIN_NUMBER = re.compile(r"-?(?:(\d{1,3}(,\d{3})+|\d+)(\.\d*)?|\.\d+)")
 
 
 def plain_number(field, value):

@@ -2,7 +2,7 @@
 {% block title %}{% if original %}{% blocktranslate with no=original.invoice_no %}Edit sale {{ no }}{% endblocktranslate %}{% else %}{% translate "New sale / export" %}{% endif %}{% endblock %}
 {% block content %}
 <h1 class="h3 mb-3">{% if original %}{% blocktranslate with no=original.invoice_no %}Edit sale {{ no }}{% endblocktranslate %}{% else %}{% translate "New sale / export" %}{% endif %}</h1>
-{% if original %}<div class="alert alert-warning">{% translate "The entry keeps the rates it was saved with; they are looked up again only for a changed date (all products) or a changed product. Every changed value is saved in the change history with your reason." %}</div>{% endif %}
+{% if original %}<div class="alert alert-warning">{% translate "Saving works the tax out again with the rates in force on the entry's date. Rate rows that saved entries use are locked, so lines you do not change keep their rates. Every changed value is saved in the change history with your reason." %}</div>{% endif %}
 <p class="text-muted">{% translate "Domestic sales charge VAT at the rate on the entry date. Exports to South Korea are zero-rated (VAT 0%)." %}
 {% if not original %}{% translate "The invoice no. (K-INV-00001, K-INV-00002, …) is assigned automatically when you save." %}{% endif %}</p>
 {% include "tax/_form.html" %}

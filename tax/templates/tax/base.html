@@ -63,7 +63,7 @@
   </div>
 </nav>
 <main class="container pb-5">
-  {% for m in messages %}<div class="alert alert-{% if m.tags == 'success' %}success{% elif m.tags == 'error' %}danger{% else %}info{% endif %}">{{ m }}</div>{% endfor %}
+  {% for m in messages %}<div class="alert alert-{% if m.tags == 'success' %}success{% elif m.tags == 'error' %}danger{% elif m.tags == 'warning' %}warning{% else %}secondary{% endif %}">{{ m }}</div>{% endfor %}
   {% block content %}{% endblock %}
 </main>
 <script>

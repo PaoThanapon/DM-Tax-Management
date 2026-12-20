@@ -228,7 +228,7 @@ def _entry_form(request, kind, original, blocked=False, error=None):
     # The version this edit form was opened at; a new-entry form carries a one-time token instead.
     version = request.POST.get("version") if request.method == "POST" else (original.version if original else "")
     token = _uuid_or_none(request.POST.get("form_token")) if request.method == "POST" else uuid.uuid4()
-    if original and request.method == "POST" and "preview" not in request.POST and version != str(original.version):
+    if original and request.method == "POST" and "preview" not in request.POST and version != str(original.version) and not error:
         blocked = True  # quick check; the save below checks again in the same statement that writes
         messages.error(request, STALE_MSG)
     if original is None and token and "save" in request.POST and model.objects.filter(form_token=token).exists():
