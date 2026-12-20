@@ -584,7 +584,7 @@ class EntryChange(models.Model):
             if isinstance(field, models.DecimalField):
                 old, new = _with_commas(old), _with_commas(new)
             blank = ("", "None")  # "None": how a missing value was stored before
-            title = f"{label} · {field.verbose_name}" if label else field.verbose_name
+            title = f"{label}: {field.verbose_name}" if label else field.verbose_name
             out.append((title, "–" if old in blank else old, "–" if new in blank else new))
         return out
 

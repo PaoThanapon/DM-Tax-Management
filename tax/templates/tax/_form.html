@@ -37,7 +37,7 @@
     {% if original %}<button form="unlock-form" class="btn btn-outline-secondary ms-auto">{% translate "Cancel" %}</button>{% endif %}
   </div>
   {{ fx|json_script:"fx-rates" }}
-  <div class="form-text"><span class="text-danger">*</span> {% translate "Required" %} · {% translate "Preview does not save." %}</div>
+  <div class="form-text"><span class="text-danger">*</span> {% translate "Required. Preview does not save anything." %}</div>
 </form>
 {# Outside the entry form: a form cannot hold another one, and these buttons must never submit it. #}
 {% if original %}{% with unlock=kind|add:"_unlock" lock=kind|add:"_lock" %}

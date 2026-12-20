@@ -942,7 +942,7 @@ class MoneyInputTests(TestCase):
         post_edit(self.client, f"/imports/{e.pk}/edit/", {**self.form, "fob": "200,000", "reason": "price fix", "save": ""})
         change = EntryChange.objects.get()
         self.assertIn(["line:1:fob", "100000.00", "200000.00"], change.changes)  # stored like the saved value
-        self.assertIn(("Line 1 · FOB (goods price)", "100,000.00", "200,000.00"), change.rows)
+        self.assertIn(("Line 1: FOB (goods price)", "100,000.00", "200,000.00"), change.rows)
         r = self.client.get(f"/imports/{e.pk}/")
         self.assertContains(r, '<td class="text-danger">100,000.00</td><td class="text-success">200,000.00</td>')
         old = EntryChange.objects.create(entry_type="import", entry_id=e.pk, reason="old row",
@@ -1528,8 +1528,8 @@ class MultiProductTests(TestCase):
         self.assertEqual([l.product.sku for l in e.lines.all()], ["ALB-001", "HOD"])
         self.assertEqual(e.lines.first().pk, first.pk)  # the saved line was updated, not replaced
         rows = EntryChange.objects.get().rows
-        self.assertIn(("Line 1 · FOB (goods price)", "100,000.00", "60,000.00"), rows)
-        self.assertIn(("Line 2 (added) · product", "–", "HOD – Hoodie"), rows)
+        self.assertIn(("Line 1: FOB (goods price)", "100,000.00", "60,000.00"), rows)
+        self.assertIn(("Line 2 (added): product", "–", "HOD – Hoodie"), rows)
 
         version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
         second = e.lines.last()
@@ -1541,7 +1541,7 @@ class MultiProductTests(TestCase):
         e.refresh_from_db()
         self.assertEqual(e.lines.count(), 1)
         self.assertEqual((e.cif, e.duty), (71000, 7100))  # all freight and insurance now on the one product
-        self.assertIn(("Line 2 (removed) · product", "HOD – Hoodie", "–"), EntryChange.objects.first().rows)
+        self.assertIn(("Line 2 (removed): product", "HOD – Hoodie", "–"), EntryChange.objects.first().rows)
 
     def _two_line_import(self):
         e = make_import(date=datetime.date(2026, 12, 1), invoice_no="INV-M", supplier=sup("S"), freight=100,

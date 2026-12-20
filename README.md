@@ -4,7 +4,7 @@ Web app for a K-POP trading company that imports from and exports to South Korea
 It calculates import duty and VAT automatically, converts KRW to THB, keeps invoices
 and customs documents with each entry, and produces a monthly tax summary with a CSV download.
 
-Stack: Python 3 · Django · SQLite · Django templates + Bootstrap
+Stack: Python 3, Django, SQLite, Django templates and Bootstrap
 Languages: Thai (default) and English — **TH | EN** button in the top bar.
 
 ## Run
@@ -47,7 +47,7 @@ An invoice can hold several products. Each entry is a **head** with one or more 
 | `SaleDetail` | `tax_sale_detail` | product, quantity, amount |
 
 The form has a row per product ("+ Add product", × to remove). Edit, void, the lock and the change
-history work on the whole invoice; the history names the line (`Line 2 · FOB`), including lines
+history work on the whole invoice; the history names the line (`Line 2: FOB`), including lines
 added or removed. Migration 0018 turned every earlier entry into a head with one line.
 
 Ids are per table and never reused (SQLite `AUTOINCREMENT`): deleting rows leaves gaps, so links
@@ -77,9 +77,9 @@ converts each line and charges VAT once on the invoice total. Each line's FOB is
 and rounded on its own (it is that product's customs value), so a KRW invoice's THB total is the sum
 of the rounded lines and can differ by a satang from converting the KRW total in one go.
 
-Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
-→ CIF 111,000 · duty 11,100 · VAT 8,547 · total 19,647
-→ landed cost 122,100 · total paid 130,647.
+Example: FOB 100,000, freight 10,000, insurance 1,000, duty 10% and VAT 7%
+give CIF 111,000, duty 11,100, VAT 8,547 and total tax 19,647,
+so the landed cost is 122,100 and the total paid 130,647.
 
 ## Changing rates without breaking history
 
