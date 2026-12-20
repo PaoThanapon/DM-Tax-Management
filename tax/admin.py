@@ -4,7 +4,7 @@ from django.contrib import admin
 from django.db import models
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group, User
-from django.utils.translation import gettext_lazy as _, gettext_noop
+from django.utils.translation import gettext_lazy as _, gettext_noop, ngettext
 
 from .models import (Customer, DutyRate, EntryChange, ExchangeRate, ImportDetail, ImportHead, Product, SaleDetail,
                      SaleHead, Supplier, VatRate)
@@ -38,21 +38,33 @@ class SettingsUserAdmin(SettingsAdmin, UserAdmin):
     ]
 
 
-class RateForm(forms.ModelForm):
-    """Tags a saved rate row with how many entries fall in its period; the admin page asks
-    for confirmation before such a row is changed or deleted (admin/tax/_rate_confirm.html)."""
+# Rate rows that saved invoices fall under cannot be changed (RateRow.clean) or deleted (below).
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if self.instance.pk:
-            self.fields["rate"].widget.attrs["data-used"] = self.instance.entry_count()
+@admin.display(description=_("used by"))
+def in_use(row):
+    n = row.entry_count()
+    return ngettext("%(n)d invoice (locked)", "%(n)d invoices (locked)", n) % {"n": n} if n else "–"
+
+
+class DutyRateFormSet(forms.BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        for form in self.deleted_forms:
+            n = form.instance.entry_count()
+            if n:
+                raise forms.ValidationError(ngettext(
+                    "The %(rate)s%% row from %(date)s cannot be deleted: %(n)d saved invoice uses it.",
+                    "The %(rate)s%% row from %(date)s cannot be deleted: %(n)d saved invoices use it.", n)
+                    % {"rate": form.instance.rate, "date": form.instance.effective_from, "n": n})
 
 
 class DutyRateInline(admin.TabularInline):
     model = DutyRate
-    form = RateForm
+    formset = DutyRateFormSet
     extra = 1
-    verbose_name_plural = _("Import duty history (to change the rate, add a row with the date it takes effect)")
+    fields = ["rate", "effective_from", in_use]
+    readonly_fields = [in_use]
+    verbose_name_plural = _("Import duty history (to change the rate, add a row with the date it takes effect; rows that saved invoices use are locked)")
 
 
 @admin.register(Product)
@@ -73,8 +85,17 @@ class ProductAdmin(SettingsAdmin):
 
 @admin.register(VatRate)
 class VatRateAdmin(SettingsAdmin):
-    form = RateForm
-    list_display = ["rate", "effective_from"]
+    list_display = ["rate", "effective_from", in_use]
+    readonly_fields = [in_use]
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and not (obj and obj.entry_count())
+
+    def get_deleted_objects(self, objs, request):
+        # Rows that saved invoices use are listed as protected, so the delete (also the bulk action) is refused.
+        deleted, counts, perms, protected = super().get_deleted_objects(objs, request)
+        used = [f"{row} – {in_use(row)}" for row in objs if row.entry_count()]
+        return deleted, counts, perms, list(protected) + used
 
 
 @admin.register(ExchangeRate)

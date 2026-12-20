@@ -9,7 +9,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.db.models.functions import Lower
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, ngettext
 
 from .calc import calculate_import_invoice, calculate_sale_invoice, money, to_thb
 
@@ -94,8 +94,11 @@ class Party(models.Model):
     def clean(self):
         # "Seoul  Music " is "Seoul Music", before the unique check; invisible characters (zero-width
         # spaces, control codes) are dropped so two names that look the same are the same.
-        name = " ".join(self.name.split())
-        self.name = "".join(ch for ch in name if unicodedata.category(ch)[0] != "C")
+        # Invisible ones first: dropping one can leave two spaces side by side to fold.
+        visible = "".join(ch for ch in self.name if unicodedata.category(ch)[0] != "C")
+        self.name = " ".join(visible.split())
+        if not self.name:
+            raise ValidationError({"name": _("Please type a name.")})
 
     def save(self, *args, **kwargs):
         self.clean()
@@ -115,9 +118,62 @@ class Customer(Party):
 
 
 # Rates are histories: a change is a new row with an effective date, old rows stay.
-# The rate for an entry is always the one in force on the entry's date.
+# The rate for an entry is always the one in force on the entry's date, looked up on every save.
+# So that a lookup always gives a saved invoice the rate it already stores, Settings may not move
+# the rate any active (not voided) invoice falls under:
+#   - a row is in force from its date up to the next row's date (its "period");
+#   - a row with active invoices in its period cannot be changed or deleted;
+#   - a new row (or a row moved to a new date) cannot start where active invoices already are.
 
-class DutyRate(models.Model):
+class RateRow(models.Model):
+    class Meta:
+        abstract = True
+
+    def history(self):
+        """The rows of the same history (all VAT rows; the duty rows of one product)."""
+        raise NotImplementedError
+
+    def invoices_between(self, start, end):
+        """Active invoices dated from start up to (not including) end; end None = no end."""
+        raise NotImplementedError
+
+    def _period_count(self, start):
+        nxt = self.history().filter(effective_from__gt=start).exclude(pk=self.pk).order_by("effective_from").first()
+        return self.invoices_between(start, nxt.effective_from if nxt else None)
+
+    def entry_count(self):
+        """Active invoices that fall under this row as it is saved (0 for a new row)."""
+        if not self.pk:
+            return 0
+        saved = type(self).objects.get(pk=self.pk)
+        return saved._period_count(saved.effective_from)
+
+    def clean(self):
+        super().clean()
+        if self.effective_from is None or not self.history_ready():
+            return
+        if self.pk:
+            saved = type(self).objects.get(pk=self.pk)
+            if all(getattr(saved, f) == getattr(self, f) for f in self.KEY_FIELDS):
+                return
+            n = saved.entry_count()
+            if n:
+                raise ValidationError(ngettext(
+                    "%(n)d saved invoice uses this rate, so it cannot be changed. To change the rate, add a new row with the date it takes effect.",
+                    "%(n)d saved invoices use this rate, so it cannot be changed. To change the rate, add a new row with the date it takes effect.",
+                    n) % {"n": n})
+        n = self._period_count(self.effective_from)
+        if n:
+            raise ValidationError({"effective_from": ngettext(
+                "%(n)d saved invoice from this date on already uses the rate before it. Pick a date after it, or void it first.",
+                "%(n)d saved invoices from this date on already use the rate before it. Pick a date after them, or void them first.",
+                n) % {"n": n}})
+
+    def history_ready(self):
+        return True
+
+
+class DutyRate(RateRow):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="duty_rates", verbose_name=_("product"))
     rate = rate_field(_("import duty %"))
     effective_from = models.DateField(_("effective from"))
@@ -138,16 +194,20 @@ class DutyRate(models.Model):
             raise ValidationError({"product": _("No import duty rate is set for this product on %(date)s.") % {"date": date}})
         return duty.rate
 
-    def entry_count(self):
-        """Saved imports that stored this rate (shown before the row is changed).
-        Matched by value from the row's date on: a later row with the same % is counted for both."""
-        return ImportHead.objects.filter(
-            lines__product_id=self.product_id, date__gte=self.effective_from, lines__duty_rate=self.rate,
-            voided_at=None,
-        ).distinct().count()
+    KEY_FIELDS = ("product_id", "rate", "effective_from")
+
+    def history(self):
+        return DutyRate.objects.filter(product_id=self.product_id)
+
+    def history_ready(self):
+        return self.product_id is not None  # a product being added has no invoices yet
+
+    def invoices_between(self, start, end):
+        qs = ImportHead.objects.filter(voided_at=None, lines__product_id=self.product_id, date__gte=start)
+        return (qs.filter(date__lt=end) if end else qs).distinct().count()
 
 
-class VatRate(models.Model):
+class VatRate(RateRow):
     rate = rate_field(_("VAT %"))
     effective_from = models.DateField(_("effective from"), unique=True)
 
@@ -166,12 +226,17 @@ class VatRate(models.Model):
             raise ValidationError({"date": _("No VAT rate is set for %(date)s.") % {"date": date}})
         return vat.rate
 
-    def entry_count(self):
-        """Saved imports and sales that stored this rate (matched as in DutyRate.entry_count)."""
-        return sum(
-            m.objects.filter(date__gte=self.effective_from, vat_rate=self.rate, voided_at=None).count()
-            for m in (ImportHead, SaleHead)
-        )
+    KEY_FIELDS = ("rate", "effective_from")
+
+    def history(self):
+        return VatRate.objects.all()
+
+    def invoices_between(self, start, end):
+        total = 0
+        for m in (ImportHead, SaleHead):
+            qs = m.objects.filter(voided_at=None, date__gte=start)
+            total += (qs.filter(date__lt=end) if end else qs).count()
+        return total
 
 
 class ExchangeRate(models.Model):
@@ -241,41 +306,24 @@ class Entry(models.Model):
             raise ValidationError({"exchange_rate": _(
                 "1 KRW is worth less than 1 THB (about 0.025). Did you enter THB→KRW (e.g. 40) instead?"
             )})
-        if self.date and self.rates_need_lookup():
+        if self.date:
             self.vat_rate = VatRate.on(self.date)  # a missing VAT rate shows on the date field
-
-    @classmethod
-    def from_db(cls, db, field_names, values):
-        entry = super().from_db(db, field_names, values)
-        entry._saved_date = entry.date
-        return entry
-
-    def rates_need_lookup(self):
-        """A new entry, or its date was corrected: look the rates up again (VAT and every line's duty)."""
-        return self._state.adding or self.date != getattr(self, "_saved_date", None)
 
     def line_list(self):
         """The saved lines, first line first."""
         return list(self.lines.all()) if self.pk else []
 
     def price(self, lines):
-        """Look up rates where needed and compute every line and the invoice totals. lines: the
-        Detail rows in order, saved or not. A ValidationError names the line it is about (.line)."""
+        """Look up the rates in force on the invoice date and compute every line and the invoice
+        totals. Settings never changes a rate row that a saved invoice falls under (see RateRow), so
+        for a saved invoice the lookup gives the rates it already stores. lines: the Detail rows in
+        order, saved or not. A ValidationError names the line it is about (.line)."""
         if not lines:
             raise ValidationError(_("Add at least one product."))
-        relook = self.rates_need_lookup()
-        if relook:
-            self.vat_rate = VatRate.on(self.date)
-        # On an edit that keeps the date, a product already on the invoice keeps the rate its saved
-        # line has, so one product never carries two duty rates on the same invoice.
-        kept = {} if relook else {l.product_id: l for l in lines if not l.rates_need_lookup()}
+        self.vat_rate = VatRate.on(self.date)
         for i, line in enumerate(lines):
             try:
-                if relook or line.rates_need_lookup():
-                    if line.product_id in kept:
-                        line.copy_rates(kept[line.product_id])
-                    else:
-                        line.lookup_rates(self.date)
+                line.lookup_rates(self.date)
                 amount = getattr(line, line.AMOUNT_FIELD)
                 if amount and self.exchange_rate and to_thb(amount, self.exchange_rate) < Decimal("0.01"):
                     raise ValidationError({line.AMOUNT_FIELD: _("This is less than 0.01 THB after conversion.")})
@@ -294,7 +342,6 @@ class Entry(models.Model):
             for line in lines:
                 line.head = self
                 line.save()
-        self._saved_date = self.date
         return self
 
 
@@ -307,24 +354,8 @@ class Detail(models.Model):
         abstract = True
         ordering = ["id"]
 
-    @classmethod
-    def from_db(cls, db, field_names, values):
-        line = super().from_db(db, field_names, values)
-        line._saved_product = line.product_id
-        return line
-
-    def rates_need_lookup(self):
-        return self._state.adding or self.product_id != getattr(self, "_saved_product", None)
-
     def lookup_rates(self, date):
         pass
-
-    def copy_rates(self, other):
-        pass
-
-    def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)
-        self._saved_product = self.product_id
 
 
 class ImportHead(Entry):
@@ -406,9 +437,6 @@ class ImportDetail(Detail):
     def lookup_rates(self, date):
         if self.product_id:
             self.duty_rate = DutyRate.on(self.product_id, date)
-
-    def copy_rates(self, other):
-        self.duty_rate = other.duty_rate
 
 
 class SaleHead(Entry):

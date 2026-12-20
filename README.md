@@ -84,21 +84,26 @@ Example: FOB 100,000 · freight 10,000 · insurance 1,000 · duty 10% · VAT 7%
 ## Changing rates without breaking history
 
 - Duty % (per product) and VAT % are **histories with effective dates** (`DutyRate`, `VatRate`).
-  A rate change is a new row; old rows stay.
-- A new entry looks up the rates **in force on its own date** and stores them with the computed
-  THB amounts. Later saves keep the stored rates and only recompute the amounts, unless the date
-  is corrected (every line looks its duty up again) or a line's product is changed (that line).
-  A line added on an edit, or changed to a product the invoice already has, takes the rate of that
-  product's saved line, so one product never has two duty rates on the same invoice. So no
-  change in Settings (a new row, a backdated row or an edited row) ever alters a saved entry,
-  not even when that entry is edited for another reason.
+  A rate change is a new row; old rows stay. A row is in force from its date up to the next
+  row's date (its period).
+- **Every save looks the rates up by the invoice's date**: a new invoice, an edit (whatever was
+  changed: date, product, a line added or removed, products swapped) and a restore. The rates and
+  the computed THB amounts are stored with the invoice too, for the record.
+- **Settings is strict, so that lookup always gives a saved invoice the rate it already stores:**
+  - a row that active (not voided) invoices fall under is locked: it cannot be changed or deleted.
+    The Settings pages show "N invoices (locked)" next to it. To change a rate, add a new row with
+    the date it takes effect;
+  - a new row (or a row moved to another date) cannot start where active invoices already are:
+    it must start after the last invoice that uses the row before it;
+  - rows nobody uses can be changed and deleted freely.
+  So no change in Settings ever alters a saved invoice. Customs exchange rates are not locked:
+  the form only fills them in, and the rate stored is the one typed from the documents.
+- A voided invoice holds no row, so Settings may change while it is voided. Restoring it prices it
+  again with the rates in force on its date and logs every changed value in the history (if its
+  date has no rate any more, the restore is refused).
+- If a rate changes between Preview and Save, Save is refused with a popup asking to preview again.
 - Entries are edited in the app (`/imports/<id>/edit/`); each edit needs a reason and is stored in
   `EntryChange` with every old → new value, shown on the entry's page.
-- A saved rate row can be edited in Settings. If entries were already calculated with it, the page
-  first shows how many in an in-page dialog (Cancel / Save anyway) and that they are not affected: they keep their stored rate.
-  The count is entries dated from the row's date on that stored this % (a later row with the same %
-  is counted for both).
-  The new rate applies to entries saved from then on.
 
 ## Customs exchange rates
 

@@ -88,6 +88,9 @@ def entry_create(request, kind):
 
 def entry_edit(request, kind, pk):
     entry = get_object_or_404(KINDS[kind][0], pk=pk)
+    if entry.is_voided and request.method == "POST":
+        # Voided (from another tab) while this form was open: keep what was typed and say why.
+        return _entry_form(request, kind, entry, blocked=True, error=VOIDED_MSG)
     if entry.is_voided:
         messages.info(request, _("This entry is voided, so it cannot be edited. Restore it first."))
         return redirect(f"{kind}_detail", pk=pk)
@@ -101,9 +104,14 @@ def entry_edit(request, kind, pk):
     return _entry_form(request, kind, entry, blocked=bool(other))
 
 
+def _vat_used(entry):
+    """The VAT % the amounts are computed with: 0 for an export, whatever domestic VAT is."""
+    return getattr(entry, "effective_vat_rate", entry.vat_rate)
+
+
 def _rates_seen(entry, lines):
     """The rates a preview was computed with, sent back with Save (see _rates_changed)."""
-    return json.dumps({"date": str(entry.date), "vat": str(entry.vat_rate),
+    return json.dumps({"date": str(entry.date), "vat": str(_vat_used(entry)),
                        "duty": {str(l.product_id): str(l.duty_rate) for l in lines if hasattr(l, "duty_rate")}})
 
 
@@ -114,7 +122,7 @@ def _rates_changed(seen, entry, lines):
         seen = json.loads(seen)
         if seen["date"] != str(entry.date):
             return False
-        if Decimal(seen["vat"]) != entry.vat_rate:
+        if Decimal(seen["vat"]) != _vat_used(entry):
             return True
         return any(Decimal(seen["duty"][str(l.product_id)]) != l.duty_rate
                    for l in lines if hasattr(l, "duty_rate") and str(l.product_id) in seen["duty"])
@@ -122,6 +130,7 @@ def _rates_changed(seen, entry, lines):
         return False  # nothing usable sent back: no preview to compare with
 
 
+VOIDED_MSG = gettext_lazy("This entry was voided meanwhile, so nothing can be saved or previewed. Your changes are still in the form; restore the entry first if they are still needed.")
 STALE_MSG = gettext_lazy("Not saved: someone else saved this entry after you opened the form. Your changes are still in the form; open the entry again to see theirs.")
 SAVED_ONCE_MSG = gettext_lazy("This form was already saved, so it was not saved again.")
 
@@ -150,6 +159,19 @@ def entry_void(request, kind, pk, restore=False):
     if EditLock.take(kind, pk, me):
         messages.error(request, _("Someone else is editing this entry now. Try again when they are done."))
         return redirect(f"{kind}_detail", pk=pk)
+    repriced = []
+    if restore:
+        # While voided, the invoice did not hold its rate rows, so Settings may have changed them:
+        # back in the totals it is priced with the rates in force on its date, and any change is logged.
+        before, old_lines = copy.deepcopy(entry), entry.line_list()
+        lines = [copy.deepcopy(line) for line in old_lines]
+        try:
+            entry.price(lines)
+        except ValidationError as e:
+            EditLock.release(kind, pk, me)
+            messages.error(request, _("Cannot restore: %(why)s") % {"why": " ".join(e.messages)})
+            return redirect(f"{kind}_detail", pk=pk)
+        repriced = EntryChange.diff(before, entry) + EntryChange.diff_lines(old_lines, lines)
     try:
         with transaction.atomic():
             # Only from the state checked above, so a double click logs one change, not two.
@@ -158,9 +180,16 @@ def entry_void(request, kind, pk, restore=False):
                 version=F("version") + 1)  # an edit form opened before this can no longer save
             if not done:
                 return redirect(f"{kind}_detail", pk=pk)
+            if repriced:
+                entry.voided_at, entry.void_reason, entry.version = None, "", entry.version + 1
+                entry.save_with_lines(lines, update_fields=[
+                    f.name for f in model._meta.concrete_fields if f.name not in NOT_EDITED])
             EntryChange.objects.create(entry_type=kind, entry_id=pk, reason=reason, changes=[
-                ["status", "voided", "active"] if restore else ["status", "active", "voided"]])
-        messages.success(request, _("Restored.") if restore else _("Voided. It no longer counts in any total or report."))
+                ["status", "voided", "active"] if restore else ["status", "active", "voided"]] + repriced)
+        if repriced:
+            messages.warning(request, _("Restored. A rate in Settings changed while it was voided, so it was recalculated with the rates in force on its date; the change history lists every value that changed."))
+        else:
+            messages.success(request, _("Restored.") if restore else _("Voided. It no longer counts in any total or report."))
     except IntegrityError:  # restoring an import whose invoice no. a newer import of the supplier now uses
         messages.error(request, _("Cannot restore: this supplier already has another import with this invoice no. Void or change that one first."))
     finally:
@@ -171,7 +200,9 @@ def entry_void(request, kind, pk, restore=False):
 @require_POST
 def entry_lock(request, kind, pk):
     """The open edit page renews its lock every minute; 409 tells it the lock was lost."""
-    get_object_or_404(KINDS[kind][0], pk=pk, voided_at=None)  # no lock rows for entries that are gone
+    entry = get_object_or_404(KINDS[kind][0], pk=pk)
+    if entry.is_voided:  # no lock rows for voided entries; the open page says it can no longer save
+        return JsonResponse({"ok": False, "voided": True}, status=409)
     other = EditLock.take(kind, pk, editor_id(request))
     return JsonResponse({"ok": not other}, status=409 if other else 200)
 
@@ -183,7 +214,7 @@ def entry_unlock(request, kind, pk):
     return redirect(f"{kind}_detail", pk=pk)
 
 
-def _entry_form(request, kind, original, blocked=False):
+def _entry_form(request, kind, original, blocked=False, error=None):
     """Create (original=None) or edit an entry: the head form plus its product lines. 'Preview'
     computes without saving. An edit stores the reason and every changed value in EntryChange."""
     model, create_form, edit_form = KINDS[kind]
@@ -205,6 +236,8 @@ def _entry_form(request, kind, original, blocked=False):
 
     # Both are checked (not "and"), so the errors of the head and of every line show at once.
     valid = request.method == "POST" and all([form.is_valid(), formset.is_valid()]) and not blocked
+    if error:
+        form.add_error(None, error)  # after validation, which would clear it; shown also by the JS preview
     if valid:
         entry = form.save(commit=False)
         line_forms = formset.lines()
@@ -273,6 +306,7 @@ def _entry_form(request, kind, original, blocked=False):
         "version": version, "form_token": token or "", "fx": customs_rates(kind),
         "party_msgs": {"existed": _("This name already exists, so it was picked."),
                        "failed": _("Could not add the name. Please try again.")},
+        "voided_msg": VOIDED_MSG if original else "",
         "lock_msg": _("Someone else took over this entry; your changes cannot be saved. Copy them, then reload the page.") if original else "",
         "idle_msg": _("No typing or clicks for 15 minutes, so this entry is now free for others to edit. Saving still works if nobody else has saved it meanwhile.") if original else "",
     })
@@ -347,8 +381,9 @@ def party_add(request, kind):
     page can pick it in the dropdown without reloading. An existing name (any case) is reused."""
     model = {"supplier": Supplier, "customer": Customer}[kind]
     party = model(name=request.POST.get("name", ""))
-    party.clean()
-    if not party.name:
+    try:
+        party.clean()  # folds spaces, drops invisible characters, refuses a name left empty
+    except ValidationError:
         return JsonResponse({"error": _("Please type a name.")}, status=400)
     existing = model.objects.filter(name__iexact=party.name).first()
     if existing:

@@ -3,7 +3,7 @@
   {% if not original %}<input type="hidden" name="form_token" value="{{ form_token }}">{% endif %}
   {# The rates the last preview showed; Save is refused if Settings changed them since. #}
   <input type="hidden" name="preview_rates" value="{{ preview.rates_seen|default:'' }}">
-  {% if original %}<input type="hidden" name="version" value="{{ version }}"><div class="alert alert-warning" data-lock-idle hidden>{{ idle_msg }}</div><div class="alert alert-danger" data-lock-lost hidden>{{ lock_msg }}</div>{% endif %}
+  {% if original %}<input type="hidden" name="version" value="{{ version }}"><div class="alert alert-warning" data-lock-idle hidden>{{ idle_msg }}</div><div class="alert alert-danger" data-lock-lost hidden>{{ lock_msg }}</div><div class="alert alert-danger" data-lock-voided hidden>{{ voided_msg }}</div>{% endif %}
   <div data-errors="__all__">{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}</div>
   <div class="row g-3">
     {% for field in form %}{% if field.name != "note" and field.name != "reason" %}

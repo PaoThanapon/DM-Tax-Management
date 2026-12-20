@@ -544,7 +544,7 @@ class InputValidationTests(TestCase):
         self.assert_import_refused("freight", freight="-1")
         self.assert_import_refused("insurance", insurance="-1")
         self.assert_import_refused("quantity", quantity="0")
-        self.assert_import_refused("supplier", supplier=sup(""))
+        self.assert_import_refused("supplier", supplier="")  # none picked (an empty name can no longer be saved)
         self.assert_import_refused("supplier", supplier=sup("999999"))
 
     def test_bad_sale_amount_is_refused(self):
@@ -611,68 +611,108 @@ class SaleInvoiceNumberTests(TestCase):
 
 
 @override_settings(LANGUAGE_CODE="en")
-class RateChangeConfirmTests(TestCase):
-    """Saved rate rows can be edited; the page first says how many entries already used the rate
-    and that they are not affected (in-page dialog: Cancel / Save anyway)."""
+class RateRulesTests(TestCase):
+    """Every save looks the rates up by the invoice date; Settings may not move the rate an active
+    invoice falls under (change / delete a row it uses, or start a new row over it)."""
 
     def setUp(self):
         from django.contrib.auth.models import User
-        self.album = make_album()
-        make_import(date=datetime.date(2026, 12, 1), invoice_no="I", supplier=sup("S"),
-                                   product=self.album, fob=100_000)
+        self.album = make_album()  # 10% from 2000-01-01
+        self.entry = make_import(date=datetime.date(2026, 12, 10), invoice_no="I", supplier=sup("S"),
+                                 product=self.album, fob=100_000, freight=10_000, insurance=1_000)
+        self.vat = VatRate.objects.get()
         self.client.force_login(User.objects.create_superuser("boss", password="x"))
 
-    def test_duty_rate_rows_show_entries_in_their_period(self):
+    def product_post(self, rows, deleted=()):
+        """Save the product page with its duty rows: rows = [(pk or None, rate, date)]."""
+        data = {"sku": self.album.sku, "name": self.album.name, "duty_rates-TOTAL_FORMS": str(len(rows)),
+                "duty_rates-INITIAL_FORMS": str(sum(1 for r in rows if r[0])), "duty_rates-MIN_NUM_FORMS": "0",
+                "duty_rates-MAX_NUM_FORMS": "1000", "_save": ""}
+        for i, (pk, rate, date) in enumerate(rows):
+            data.update({f"duty_rates-{i}-id": pk or "", f"duty_rates-{i}-product": self.album.pk,
+                         f"duty_rates-{i}-rate": rate, f"duty_rates-{i}-effective_from": date})
+            if pk in deleted:
+                data[f"duty_rates-{i}-DELETE"] = "on"
+        return self.client.post(f"/admin/tax/product/{self.album.pk}/change/", data)
+
+    def vat_post(self, rate, date, pk=None):
+        url = f"/admin/tax/vatrate/{pk}/change/" if pk else "/admin/tax/vatrate/add/"
+        return self.client.post(url, {"rate": rate, "effective_from": date, "_save": ""})
+
+    def test_rows_in_use_show_it(self):
         DutyRate.objects.create(product=self.album, rate=20, effective_from=datetime.date(2027, 1, 1))
         r = self.client.get(f"/admin/tax/product/{self.album.pk}/change/")
-        self.assertContains(r, 'data-used="1"')  # 10% row: the December 2026 import
-        self.assertContains(r, 'data-used="0"')  # 20% row from 2027: nothing yet
-        self.assertContains(r, "saved entries were already calculated with this rate.")
-        self.assertContains(r, "showModal()")
-        self.assertNotContains(r, "!confirm(")
-        self.assertContains(r, "Save anyway")
+        self.assertContains(r, "1 invoice (locked)")  # the 10% row: the December import
+        self.assertContains(self.client.get("/admin/tax/vatrate/"), "1 invoice (locked)")
+        self.assertNotContains(r, "Save anyway")
 
-    def test_vat_rate_counts_imports_and_sales(self):
-        make_sale(date=datetime.date(2026, 12, 2), product=self.album, amount=1000)
-        r = self.client.get(f"/admin/tax/vatrate/{VatRate.objects.get().pk}/change/")
-        self.assertContains(r, 'data-used="2"')
-        self.assertContains(r, "saved entries were already calculated with this rate.")
+    def test_a_vat_row_in_use_cannot_be_changed_or_deleted(self):
+        r = self.vat_post("10", "2000-01-01", pk=self.vat.pk)
+        self.assertContains(r, "1 saved invoice uses this rate, so it cannot be changed.")
+        r = self.vat_post("7", "1999-01-01", pk=self.vat.pk)  # moving its date is a change too
+        self.assertContains(r, "cannot be changed")
+        self.assertEqual(self.client.get(f"/admin/tax/vatrate/{self.vat.pk}/delete/").status_code, 403)
+        r = self.client.post("/admin/tax/vatrate/", {"action": "delete_selected", "_selected_action": [self.vat.pk], "post": "yes"})
+        self.assertTrue(VatRate.objects.filter(pk=self.vat.pk).exists())
+        self.assertEqual(VatRate.objects.get().rate, 7)
 
+    def test_a_new_row_cannot_start_over_saved_invoices(self):
+        r = self.vat_post("10", "2026-12-01")  # the 10 Dec import already uses 7%
+        self.assertContains(r, "1 saved invoice from this date on already uses the rate before it.")
+        self.assertEqual(self.vat_post("10", "2026-12-11").status_code, 302)  # after the invoice: fine
+        r = self.product_post([(self.album.duty_rates.get().pk, "10.00", "2000-01-01"), (None, "15", "2026-12-01")])
+        self.assertContains(r, "already uses the rate before it")
+        self.assertEqual(self.album.duty_rates.count(), 1)
 
-class StoredRatesTests(TestCase):
-    """Rates stored with an entry change only when its date or product is corrected."""
+    def test_a_duty_row_in_use_cannot_be_changed_or_deleted(self):
+        row = self.album.duty_rates.get()
+        r = self.product_post([(row.pk, "15", "2000-01-01")])
+        self.assertContains(r, "cannot be changed")
+        later = DutyRate.objects.create(product=self.album, rate=20, effective_from=datetime.date(2027, 1, 1))
+        r = self.product_post([(row.pk, "10.00", "2000-01-01"), (later.pk, "20.00", "2027-01-01")], deleted=[row.pk])
+        self.assertContains(r, "cannot be deleted: 1 saved invoice uses it.")
+        self.assertEqual(self.album.duty_rates.count(), 2)
 
-    def setUp(self):
-        self.album = make_album()
-        self.entry = make_import(date=datetime.date(2026, 12, 1), invoice_no="I", supplier=sup("S"),
-                                                product=self.album, fob=100_000, freight=10_000, insurance=1_000)
+    def test_rows_nobody_uses_can_be_changed_and_deleted(self):
+        row = self.album.duty_rates.get()
+        later = DutyRate.objects.create(product=self.album, rate=20, effective_from=datetime.date(2027, 1, 1))
+        self.assertEqual(self.product_post([(row.pk, "10.00", "2000-01-01"), (later.pk, "25", "2027-02-01")]).status_code, 302)
+        self.assertEqual(DutyRate.objects.get(pk=later.pk).rate, 25)
+        self.assertEqual(self.product_post([(row.pk, "10.00", "2000-01-01"), (later.pk, "25.00", "2027-02-01")],
+                                           deleted=[later.pk]).status_code, 302)
+        self.assertFalse(DutyRate.objects.filter(pk=later.pk).exists())
 
-    def edit_note(self):
-        e = ImportHead.objects.get()  # fresh from the DB, as in the edit page
-        e.note = "typo fixed"
-        e.save()
-        return ImportHead.objects.get()
+    def test_voided_invoices_do_not_lock_a_row(self):
+        ImportHead.objects.update(voided_at=timezone.now())
+        self.assertEqual(self.vat_post("8", "2000-01-01", pk=self.vat.pk).status_code, 302)
 
-    def test_backdated_new_rate_does_not_touch_an_edited_entry(self):
-        VatRate.objects.create(rate=10, effective_from=datetime.date(2021, 1, 1))
-        DutyRate.objects.create(product=self.album, rate=30, effective_from=datetime.date(2021, 1, 1))
-        e = self.edit_note()
-        self.assertEqual((line(e).duty_rate, e.vat_rate, e.total_tax), (10, 7, 19647))
-
-    def test_rate_row_edited_in_place_does_not_touch_an_edited_entry(self):
-        DutyRate.objects.update(rate=30)
-        self.assertEqual(self.edit_note().duty, 11100)
-
-    def test_edit_page_keeps_rates_too(self):
-        VatRate.objects.create(rate=10, effective_from=datetime.date(2021, 1, 1))
-        form = {"date": "2026-12-01", "invoice_no": "I", "supplier": sup("S").pk, "product": self.album.pk, "quantity": 1,
-                "currency": "THB", "exchange_rate": "1", "fob": "100000", "freight": "20000", "insurance": "1000",
-                "reason": "freight bill", "save": ""}
-        post_edit(self.client, f"/imports/{self.entry.pk}/edit/", form)
+    def test_restore_recalculates_with_the_rates_of_its_date(self):
+        ImportHead.objects.update(voided_at=timezone.now())
+        self.assertEqual(self.vat_post("10", "2026-12-01").status_code, 302)  # allowed: the invoice is voided
+        r = self.client.post(f"/imports/{self.entry.pk}/restore/", {"reason": "voided by mistake"}, follow=True)
+        self.assertContains(r, "it was recalculated with the rates in force on its date")
         e = ImportHead.objects.get()
-        self.assertEqual((e.cif, e.vat_rate), (121000, 7))  # recalculated with the stored 7%
-        post_edit(self.client, f"/imports/{self.entry.pk}/edit/", {**form, "date": "2026-12-02", "reason": "date"})
-        self.assertEqual(ImportHead.objects.get().vat_rate, 10)  # date corrected: rate looked up again
+        self.assertEqual((e.voided_at, e.vat_rate, e.vat), (None, 10, D("12210.00")))
+        rows = EntryChange.objects.first().rows
+        self.assertIn(("status", "voided", "active"), rows)
+        self.assertIn(("VAT %", "7.00", "10.00"), rows)
+
+    def test_restore_is_refused_when_its_date_has_no_rate(self):
+        ImportHead.objects.update(voided_at=timezone.now())
+        DutyRate.objects.all().delete()  # nobody active used it
+        r = self.client.post(f"/imports/{self.entry.pk}/restore/", {"reason": "x"}, follow=True)
+        self.assertContains(r, "Cannot restore:")
+        self.assertIsNotNone(ImportHead.objects.get().voided_at)
+
+    def test_every_save_looks_the_rates_up_by_date(self):
+        hoodie = Product.objects.create(sku="HOD", name="Hoodie")
+        DutyRate.objects.create(product=hoodie, rate=30, effective_from=datetime.date(2000, 1, 1))
+        e = make_import(date=datetime.date(2026, 12, 12), invoice_no="J", supplier=sup("S"),
+                        lines=[ImportDetail(product=self.album, fob=1000), ImportDetail(product=hoodie, fob=1000)])
+        a, b = e.lines.all()
+        a.product, b.product = hoodie, self.album  # swap the products of the two rows
+        e.save_with_lines([a, b])
+        self.assertEqual([l.duty_rate for l in e.lines.all()], [30, 10])  # each product's rate on that date
 
 
 @override_settings(LANGUAGE_CODE="en")
@@ -749,16 +789,6 @@ class ReviewFixTests(TestCase):
         r = self.client.post("/imports/new/", {**self.imp, "product": bare.pk})
         self.assertTrue(errors(r).get("product"))
         self.assertFalse(errors(r).get("date"))
-
-    def test_rate_count_follows_the_stored_rate(self):
-        make_import(date=datetime.date(2026, 12, 1), invoice_no="A", supplier=sup("S"), product=self.album, fob=100)
-        make_sale(date=datetime.date(2026, 12, 1), product=self.album, amount=100)
-        backdated = VatRate.objects.create(rate=10, effective_from=datetime.date(2026, 12, 1))
-        self.assertEqual(VatRate.objects.get(rate=7).entry_count(), 2)
-        self.assertEqual(backdated.entry_count(), 0)
-        new_duty = DutyRate.objects.create(product=self.album, rate=20, effective_from=datetime.date(2026, 12, 1))
-        self.assertEqual(DutyRate.objects.get(rate=10).entry_count(), 1)
-        self.assertEqual(new_duty.entry_count(), 0)
 
     def test_far_future_year_is_shown(self):
         make_import(date=datetime.date(2150, 1, 5), invoice_no="F", supplier=sup("S"), product=self.album, fob=100)
@@ -1551,20 +1581,6 @@ class MultiProductTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn('text-danger', r.content.decode().split('id="line-template"')[0])
 
-    def test_added_line_of_a_product_on_the_invoice_keeps_its_rate(self):
-        e, (a, b) = self._two_line_import()
-        DutyRate.objects.create(product=self.album, rate=15, effective_from=datetime.date(2026, 11, 1))
-        Product.objects.create(sku="NEW", name="New")
-        new = Product.objects.get(sku="NEW")
-        DutyRate.objects.create(product=new, rate=20, effective_from=datetime.date(2000, 1, 1))
-        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
-        self.client.post(f"/imports/{e.pk}/edit/", {**self.head, "version": version, "reason": "more", "save": "",
-                         **self.lines({"id": a.pk, "product": self.album.pk, "quantity": "1", "fob": "1000"},
-                                      {"id": b.pk, "product": self.hoodie.pk, "quantity": "1", "fob": "1000"},
-                                      (self.album.pk, "1", "500"), (new.pk, "1", "500"), initial=2)})
-        rates = [l.duty_rate for l in e.lines.all()]
-        self.assertEqual(rates, [10, 30, 10, 20])  # ALB again: 10 like its saved line; a new product: its rate today
-
     def test_bad_exchange_rate_shows_one_error(self):
         r = self.client.post("/imports/new/", {**self.head, "currency": "KRW", "exchange_rate": "abc",
                                                **self.lines((self.album.pk, "1", "1000")), "save": ""})
@@ -1643,6 +1659,42 @@ class MultiProductTests(TestCase):
         r = self.client.post("/imports/new/", {**data, "date": "2026-12-20", "preview_rates": seen, "save": ""})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(ImportHead.objects.get().vat_rate, 10)
+
+    def test_voided_meanwhile_keeps_the_typed_values(self):
+        e, (a, b) = self._two_line_import()
+        version = self.client.get(f"/imports/{e.pk}/edit/").context["version"]
+        ImportHead.objects.filter(pk=e.pk).update(voided_at=timezone.now())  # voided from another tab
+        r = self.client.post(f"/imports/{e.pk}/lock/")
+        self.assertEqual((r.status_code, r.json()), (409, {"ok": False, "voided": True}))
+        data = {**self.head, "version": version, "reason": "x", "note": "typed before the void",
+                **self.lines({"id": a.pk, "product": self.album.pk, "quantity": "1", "fob": "777"},
+                             {"id": b.pk, "product": self.hoodie.pk, "quantity": "1", "fob": "1000"}, initial=2)}
+        for button in ("save", "preview"):
+            r = self.client.post(f"/imports/{e.pk}/edit/", {**data, button: ""})
+            self.assertEqual(r.status_code, 200)
+            self.assertContains(r, "This entry was voided meanwhile")
+            self.assertContains(r, "typed before the void")
+            self.assertContains(r, 'value="777"')
+            self.assertIsNone(r.context["preview"])
+        self.assertEqual(e.lines.get(pk=a.pk).fob, 1000)
+
+    def test_export_sale_is_not_refused_when_domestic_vat_changes(self):
+        data = {"date": "2026-12-01", "sale_type": "EXPORT", "currency": "THB", "exchange_rate": "1",
+                "lines-TOTAL_FORMS": "1", "lines-INITIAL_FORMS": "0", "lines-MIN_NUM_FORMS": "1",
+                "lines-MAX_NUM_FORMS": "100", "lines-0-product": self.album.pk, "lines-0-quantity": "1",
+                "lines-0-amount": "1000"}
+        seen = self.client.post("/sales/new/", {**data, "preview": ""}).context["preview"].rates_seen
+        VatRate.objects.create(rate=12, effective_from=datetime.date(2026, 11, 1))
+        r = self.client.post("/sales/new/", {**data, "preview_rates": seen, "save": ""})
+        self.assertEqual(r.status_code, 302)  # export VAT is 0% either way
+
+    def test_party_name_of_invisible_characters_is_empty(self):
+        r = self.client.post("/suppliers/new/", {"name": "\u200b \u200b"})
+        self.assertEqual(r.status_code, 400)
+        Supplier.objects.create(name="A B")
+        r = self.client.post("/suppliers/new/", {"name": "A \u200b B"})
+        self.assertEqual((r.status_code, r.json()["existed"]), (200, True))
+        self.assertEqual(Supplier.objects.filter(name="A B").count(), 1)
 
     def test_no_lock_for_a_missing_entry(self):
         self.assertEqual(self.client.post("/imports/99999/lock/").status_code, 404)

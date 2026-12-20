@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 06:41+0700\n"
+"POT-Creation-Date: 2026-12-20 07:05+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -29,8 +29,22 @@ msgstr ""
 msgid "Important dates"
 msgstr ""
 
-msgid "Import duty history (to change the rate, add a row with the date it takes effect)"
-msgstr "Duty rate history (เปลี่ยนอัตรา = เพิ่มแถวใหม่พร้อมวันที่เริ่มมีผล)"
+msgid "used by"
+msgstr "ใช้งานโดย"
+
+#, python-format
+msgid "%(n)d invoice (locked)"
+msgid_plural "%(n)d invoices (locked)"
+msgstr[0] "%(n)d บิล (ล็อก)"
+
+#, python-format
+msgid "The %(rate)s%% row from %(date)s cannot be deleted: %(n)d saved invoice uses it."
+msgid_plural "The %(rate)s%% row from %(date)s cannot be deleted: %(n)d saved invoices use it."
+msgstr[0] "ลบแถว %(rate)s%% ที่เริ่ม %(date)s ไม่ได้ เพราะมี %(n)d บิลใช้อัตรานี้อยู่"
+
+#
+msgid "Import duty history (to change the rate, add a row with the date it takes effect; rows that saved invoices use are locked)"
+msgstr "ประวัติอากรขาเข้า (เปลี่ยนอัตรา = เพิ่มแถวใหม่พร้อมวันที่เริ่มมีผล · แถวที่มีบิลใช้อยู่ถูกล็อก แก้หรือลบไม่ได้)"
 
 msgid "current import duty %"
 msgstr "Import duty % ปัจจุบัน"
@@ -148,6 +162,9 @@ msgstr "สินค้า (Product)"
 msgid "This name already exists."
 msgstr "ชื่อนี้มีอยู่แล้ว"
 
+msgid "Please type a name."
+msgstr "กรุณากรอกชื่อ"
+
 msgid "supplier"
 msgstr "Supplier"
 
@@ -160,8 +177,18 @@ msgstr "ลูกค้า (Customer)"
 msgid "customers"
 msgstr "ลูกค้า (Customer)"
 
+#, python-format
+msgid "%(n)d saved invoice uses this rate, so it cannot be changed. To change the rate, add a new row with the date it takes effect."
+msgid_plural "%(n)d saved invoices use this rate, so it cannot be changed. To change the rate, add a new row with the date it takes effect."
+msgstr[0] "มี %(n)d บิลใช้อัตรานี้อยู่ จึงแก้ไม่ได้ ถ้าจะเปลี่ยนอัตรา ให้เพิ่มแถวใหม่พร้อมวันที่เริ่มมีผล"
+
+#, python-format
+msgid "%(n)d saved invoice from this date on already uses the rate before it. Pick a date after it, or void it first."
+msgid_plural "%(n)d saved invoices from this date on already use the rate before it. Pick a date after them, or void them first."
+msgstr[0] "มี %(n)d บิลตั้งแต่วันนี้ใช้อัตราเดิมอยู่แล้ว เลือกวันที่หลังบิลพวกนั้น หรือยกเลิกบิลพวกนั้นก่อน"
+
 msgid "import duty %"
-msgstr "Import duty %"
+msgstr "อัตราอากร (Import duty %)"
 
 msgid "effective from"
 msgstr "เริ่มมีผล (Effective from)"
@@ -918,6 +945,10 @@ msgstr "รายการนี้ถูกยกเลิกแล้ว จ�
 msgid "Not saved: someone else is editing this entry now. Your changes are still in the form; save again when they are done."
 msgstr "ยังไม่ได้บันทึก: ตอนนี้มีคนอื่นกำลังแก้ไขรายการนี้อยู่ ข้อมูลที่คุณกรอกยังอยู่ในฟอร์ม กดบันทึกอีกครั้งเมื่อเขาแก้เสร็จ"
 
+#
+msgid "This entry was voided meanwhile, so nothing can be saved or previewed. Your changes are still in the form; restore the entry first if they are still needed."
+msgstr "รายการนี้ถูกยกเลิกไประหว่างนั้น จึงบันทึกหรือ Preview ไม่ได้ ข้อมูลที่กรอกยังอยู่ในฟอร์ม ถ้ายังต้องใช้ ให้คืนสถานะรายการก่อน"
+
 msgid "Not saved: someone else saved this entry after you opened the form. Your changes are still in the form; open the entry again to see theirs."
 msgstr "ยังไม่ได้บันทึก: มีคนอื่นบันทึกรายการนี้หลังจากที่คุณเปิดฟอร์ม ข้อมูลที่คุณกรอกยังอยู่ในฟอร์ม ให้เปิดรายการใหม่เพื่อดูสิ่งที่เขาแก้ก่อน"
 
@@ -932,6 +963,13 @@ msgstr "กรุณากรอกเหตุผลไม่เกิน 500 �
 
 msgid "Someone else is editing this entry now. Try again when they are done."
 msgstr "ตอนนี้มีคนอื่นกำลังแก้ไขรายการนี้อยู่ ลองอีกครั้งเมื่อเขาแก้เสร็จ"
+
+#, python-format
+msgid "Cannot restore: %(why)s"
+msgstr "คืนสถานะไม่ได้: %(why)s"
+
+msgid "Restored. A rate in Settings changed while it was voided, so it was recalculated with the rates in force on its date; the change history lists every value that changed."
+msgstr "คืนสถานะแล้ว ระหว่างที่ยกเลิกไว้ อัตราใน Settings มีการเปลี่ยน ระบบจึงคิดภาษีใหม่ตามอัตราที่มีผลในวันที่ของบิล ดูค่าที่เปลี่ยนทั้งหมดได้ใน Change history"
 
 msgid "Restored."
 msgstr "คืนสถานะแล้ว"
@@ -968,9 +1006,6 @@ msgstr "rate ศุลกากรที่มีผลตั้งแต่ %(d
 msgid "No customs rate in Settings for this date. Please type the rate."
 msgstr "ยังไม่มี rate ศุลกากรของวันที่นี้ใน Settings · กรุณากรอกเอง"
 
-msgid "Please type a name."
-msgstr "กรุณากรอกชื่อ"
-
 msgid "Django site admin"
 msgstr ""
 
@@ -981,20 +1016,20 @@ msgid "Back to the app"
 msgstr "กลับหน้าหลัก"
 
 #, python-format
-msgid "%(n)s saved entries were already calculated with this rate."
-msgstr "มีรายการที่คำนวณภาษีด้วยอัตรานี้ไปแล้ว %(n)s รายการ"
+#~ msgid "%(n)s saved entries were already calculated with this rate."
+#~ msgstr "มีรายการที่คำนวณภาษีด้วยอัตรานี้ไปแล้ว %(n)s รายการ"
 
-msgid "They keep their rate and numbers: this change does not affect them."
-msgstr "รายการเหล่านั้นใช้อัตราเดิมต่อไป ไม่ได้รับผลกระทบจากการเปลี่ยนครั้งนี้"
+#~ msgid "They keep their rate and numbers: this change does not affect them."
+#~ msgstr "รายการเหล่านั้นใช้อัตราเดิมต่อไป ไม่ได้รับผลกระทบจากการเปลี่ยนครั้งนี้"
 
-msgid "The new rate applies to entries saved from now on."
-msgstr "อัตราใหม่จะใช้กับรายการที่บันทึกหลังจากนี้"
+#~ msgid "The new rate applies to entries saved from now on."
+#~ msgstr "อัตราใหม่จะใช้กับรายการที่บันทึกหลังจากนี้"
 
-msgid "This rate is already in use"
-msgstr "อัตรานี้มีรายการใช้อยู่แล้ว"
+#~ msgid "This rate is already in use"
+#~ msgstr "อัตรานี้มีรายการใช้อยู่แล้ว"
 
-msgid "Save anyway"
-msgstr "บันทึกต่อ"
+#~ msgid "Save anyway"
+#~ msgstr "บันทึกต่อ"
 
 #~ msgid "FOB, freight and insurance use the same currency and rate; all three are converted to THB."
 #~ msgstr "FOB, ค่าขนส่ง และค่าประกัน ใช้สกุลเงินและ rate เดียวกัน · ระบบแปลงเป็น THB ทั้ง 3 ช่อง"

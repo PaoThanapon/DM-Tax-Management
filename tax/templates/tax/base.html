@@ -141,6 +141,7 @@
       if (!btn) return;
       const tr = btn.closest("tr");
       tr.querySelector("input[name$='-DELETE']").checked = true;
+      tr.closest("form").dispatchEvent(new Event("change"));  // amounts change: an old preview is stale
       tr.hidden = true;
       renumber();
     });
@@ -165,6 +166,13 @@
     pv.form.elements.preview_rates.value = pvBox.querySelector("[data-preview-rates]")?.dataset.previewRates ?? "";
     (pvBox.innerHTML ? pvBox : pv.form).scrollIntoView({ behavior: "smooth" });
   });
+  // Any change to what the tax depends on makes the preview on screen stale: take it away, so
+  // nobody saves trusting old figures (the note, the reason and files change no amount).
+  if (pv && pvBox) ["input", "change"].forEach((t) => pv.form.addEventListener(t, (ev) => {
+    if (["note", "reason"].includes(ev.target.name) || ev.target.type === "file" || !pvBox.innerHTML.trim()) return;
+    pvBox.innerHTML = "";
+    pv.form.elements.preview_rates.value = "";
+  }));
 
   // "+ Add" next to supplier / customer: a popup adds the name (POST, no reload, so nothing typed or
   // chosen in the form is lost) and picks it in the dropdown. An existing name is picked instead.
@@ -230,8 +238,9 @@
       }
       try {
         const res = await fetch(unlock.dataset.lockUrl, { method: "POST", body: new FormData(unlock) });
-        if (res.status === 409) {  // lost: stay warned, and never take the lock back silently
-          document.querySelector("[data-lock-lost]").hidden = false;
+        if (!res.ok) {  // lost, or the entry was voided / is gone: stay warned, never retake silently
+          const why = await res.json().catch(() => ({ voided: true }));
+          document.querySelector(why.voided ? "[data-lock-voided]" : "[data-lock-lost]").hidden = false;
           clearInterval(beat);
         }
       } catch { /* offline for a moment: the next minute tries again */ }
