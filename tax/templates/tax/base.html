@@ -8,12 +8,23 @@
   <style>
     .num{text-align:right;font-variant-numeric:tabular-nums}
     /* White boxes stand out from a light grey page: a border and a soft shadow on every card and table. */
-    body{background:#eef1f4}
-    .card,.facts{box-shadow:0 1px 3px rgba(16,24,40,.08)}
+    /* Black / grey theme: buttons, links, focus and checked boxes in charcoal instead of Bootstrap blue.
+       Red, green and yellow keep their meaning (error, paid, warning). */
+    :root{--bs-primary:#2b2b2b;--bs-primary-rgb:43,43,43;--bs-link-color:#2b2b2b;--bs-link-color-rgb:43,43,43;
+          --bs-link-hover-color:#000;--bs-link-hover-color-rgb:0,0,0;--bs-focus-ring-color:rgba(0,0,0,.15)}
+    .btn-primary{--bs-btn-bg:#2b2b2b;--bs-btn-border-color:#2b2b2b;--bs-btn-hover-bg:#111;--bs-btn-hover-border-color:#111;
+                 --bs-btn-active-bg:#000;--bs-btn-active-border-color:#000;--bs-btn-disabled-bg:#2b2b2b;--bs-btn-disabled-border-color:#2b2b2b;
+                 --bs-btn-focus-shadow-rgb:0,0,0}
+    .btn-outline-primary{--bs-btn-color:#2b2b2b;--bs-btn-border-color:#2b2b2b;--bs-btn-hover-bg:#2b2b2b;--bs-btn-hover-border-color:#2b2b2b;
+                         --bs-btn-active-bg:#111;--bs-btn-active-border-color:#111;--bs-btn-focus-shadow-rgb:0,0,0}
+    .form-control:focus,.form-select:focus,.form-check-input:focus{border-color:#888;box-shadow:0 0 0 .25rem rgba(0,0,0,.12)}
+    .form-check-input:checked{background-color:#2b2b2b;border-color:#2b2b2b}
+    body{background:#f0f0f0}
+    .card,.facts{box-shadow:0 1px 3px rgba(0,0,0,.08)}
     .table-responsive{background:#fff;border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius);
-                      box-shadow:0 1px 3px rgba(16,24,40,.08);margin-bottom:1rem}
+                      box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:1rem}
     .table-responsive>.table{margin-bottom:0}
-    .table.bg-white:not(.table-responsive .table){box-shadow:0 0 0 1px var(--bs-border-color),0 1px 3px rgba(16,24,40,.08)}
+    .table.bg-white:not(.table-responsive .table){box-shadow:0 0 0 1px var(--bs-border-color),0 1px 3px rgba(0,0,0,.08)}
     /* Entry header: label above value, columns top-aligned, as wide as the breakdown table below. */
     .facts{display:flex;flex-wrap:wrap;gap:.75rem 2rem;max-width:640px;padding:.75rem 1rem;margin-bottom:1rem;
            background:#fff;border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius)}
@@ -22,7 +33,7 @@
     /* Entry lists: one line per value, room between the numbers, long names cut with "…" (hover shows all). */
     .list-table th,.list-table td{padding:.55rem .75rem;vertical-align:middle}
     .list-table thead th{font-size:.85rem;color:var(--bs-secondary-color);font-weight:600;white-space:nowrap}
-    .list-table thead th,.list-table tfoot td{--bs-table-bg:#f5f7f9}
+    .list-table thead th,.list-table tfoot td{--bs-table-bg:#f5f5f5}
     .list-table tfoot td{border-top:2px solid var(--bs-border-color);border-bottom:0}
     .list-table tr.voided td{color:var(--bs-secondary-color)}
     .list-table tr.voided td.num{text-decoration:line-through}

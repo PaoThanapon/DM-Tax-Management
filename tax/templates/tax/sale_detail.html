@@ -2,7 +2,7 @@
 {% block title %}{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}{% endblock %}
 {% block content %}
 <h1 class="h3 d-flex align-items-center gap-2">{% blocktranslate with no=e.invoice_no %}Sale {{ no }}{% endblocktranslate %}
-  {% if e.is_export %}<span class="badge text-bg-info fs-6">{% translate "Export" %}</span>{% else %}<span class="badge text-bg-secondary fs-6">{% translate "Domestic" %}</span>{% endif %}</h1>
+  {% if e.is_export %}<span class="badge text-bg-dark fs-6">{% translate "Export" %}</span>{% else %}<span class="badge text-bg-secondary fs-6">{% translate "Domestic" %}</span>{% endif %}</h1>
 {% include "tax/_void_banner.html" %}
 <div class="facts">
   {% translate "customer" as l %}{% include "tax/_fact.html" with label=l value=e.customer|default:"–" strong=True %}

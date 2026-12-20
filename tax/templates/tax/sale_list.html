@@ -16,7 +16,7 @@
       <td class="text-nowrap">{{ e.date|date:"d/m/Y" }}</td>
       <td><div class="text-nowrap"><a href="{% url 'sale_detail' e.pk %}">{{ e.invoice_no }}</a>{% if e.currency != "THB" %} <span class="badge text-bg-light border fw-normal">{{ e.currency }}</span>{% endif %}{% if e.is_voided %} <span class="badge text-bg-danger">{% translate "Voided" %}</span>{% endif %}</div>
           <div class="small text-muted clip" title="{{ e.customer|default:'' }}">{{ e.customer|default:"–" }}</div></td>
-      <td>{% if e.sale_type == 'EXPORT' %}<span class="badge text-bg-info">{% translate "Export" %}</span>{% else %}<span class="badge text-bg-secondary">{% translate "Domestic" %}</span>{% endif %}</td>
+      <td>{% if e.sale_type == 'EXPORT' %}<span class="badge text-bg-dark">{% translate "Export" %}</span>{% else %}<span class="badge text-bg-secondary">{% translate "Domestic" %}</span>{% endif %}</td>
       <td>{% with lines=e.lines.all %}<div class="clip" title="{% for l in lines %}{{ l.product.name }} × {{ l.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %}">{{ lines.0.product.name }}{% if lines|length > 1 %} <span class="badge text-bg-light border fw-normal">+{{ lines|length|add:"-1" }}</span>{% endif %}</div>{% endwith %}</td>
       <td class="num">{{ e.amount_thb|floatformat:"2g" }}</td><td class="num">{{ e.effective_vat_rate|floatformat:"-2" }}</td>
       <td class="num">{{ e.vat|floatformat:"2g" }}</td><td class="num fw-semibold">{{ e.total|floatformat:"2g" }}</td>
